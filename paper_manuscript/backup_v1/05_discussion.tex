@@ -1,0 +1,49 @@
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\paragraph{Per-user adaptation, not unseen-user generalization.}
+SCFE is positioned as \emph{per-user adaptation}: the rewriter is trained on the
+deployed user's own style and is most effective on that user (MODE=self pooled
+$+4.00$ vs.\ MODE=all $+3.23$). It is \emph{not} a
+zero-shot solution to instructions from a previously unseen user---our
+leave-one-user-out probe fails. We do not present this as a weakness to be hidden:
+it matches the task. A robot is \emph{persistently deployed} to one scene and one
+operator whose style is stable, so optimizing for that user---rather than for an
+imagined population of strangers---is the correct objective.
+
+\paragraph{Synthetic style, audited for faithfulness.}
+The styled instructions are synthetic: GSA-R2R User-split personas and IR2R
+instructions restyled by LLM role-play. To ensure style transfer does not
+silently corrupt the route, we audited the rewrites for navigation-token
+faithfulness and found \emph{0} real route errors; the rare navigator failures we
+traced were synonym fragility of the frozen navigator, not rewriting mistakes,
+and left no recoverable headroom. Real-world user style would still be more
+varied than five personas (see future work).
+
+\paragraph{Baseline labeling.}
+The two benchmarks use different baseline provenance, which we state plainly. On
+GSA-R2R the navigator is the \emph{official released} GR-DUET checkpoint
+\cite{gsavln}, so its absolute numbers are citable. For IR2R no official weights
+were released, so we use our own \emph{GR-DUET reproduction}
+(CLIP-ViT-B/16, val\_unseen SR $80.1$); the published GR-DUET reports SR $73$
+\cite{memoir}, and we attribute the gap to stronger features and augmentation.
+Crucially, the SCFE effect is a \emph{within-navigator paired delta}
+($\Delta$SR on identical episodes), which is valid regardless of the absolute
+strength of the underlying baseline.
+
+\paragraph{What is clean evidence and what is not.}
+Our cleanest navigator- and benchmark-agnostic evidence is the IR2R
+cross-benchmark transfer: a rewriter trained on GSA-R2R, applied zero-shot, takes
+styling's $-6.51$ SR loss back to full parity ($+6.85$, $p<10^{-14}$;
+\autoref{tab:ir2r}). By contrast, the memory-ablated DUET-style condition is only
+a robustness footnote: it is the GR-DUET weights evaluated with persistent memory
+switched off, \emph{not} a DUET trained from scratch, so its numbers are noisy and
+SCFE's effect there is mixed (pooled $+1.54$; sheldon $+6.78$ significant but
+moira fails). We do not lean on it for any headline claim.
+
+\paragraph{Future work.}
+Three extensions would strengthen the picture: bootstrap confidence intervals and
+additional styling samples to tighten variance estimates; a broader and more
+naturalistic persona set (and a second IR2R-User persona arm beyond moira); and a
+true from-scratch DUET to replace the memory-ablated proxy of the robustness
+footnote.

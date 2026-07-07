@@ -1,0 +1,58 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{VLN and persistent graph navigators.}
+VLN asks an agent to follow a natural-language instruction through a
+photorealistic environment, as formalized by R2R on
+Matterport3D~\cite{anderson2018r2r}. Strong navigators have moved from
+recurrent cross-modal encoders~\cite{hong2021vlnbert} and history-aware
+transformers~\cite{chen2021hamt} to topological graph agents that maintain a
+structured map of visited and frontier nodes for global action selection,
+exemplified by DUET~\cite{chen2022duet}, and have been scaled with large-scale
+instruction augmentation~\cite{wang2023scalevln}. A complementary line studies
+agents deployed over time rather than on isolated episodes: IR2R/IVLN chains
+episodes into tours~\cite{krantz2023ivln}, while persistent-memory navigators
+such as GR-DUET store a growing visual/topological graph across episodes in
+GSA-VLN~\cite{gsavln}, with memory-augmented variants pushing iterative tour
+performance further~\cite{memoir}. These systems are normally trained on
+canonical benchmark instructions, and their persistent state is visual and
+geometric rather than linguistic. CERTIN therefore treats the deployed navigator
+as a \emph{frozen} black-box policy and studies certified input repair before the
+instruction enters that policy.
+
+\paragraph{Instruction style and input-level adaptation.}
+Instructions for the same route vary widely across speakers. Speaker models for
+route descriptions~\cite{fried2018speaker} and environment-dropout
+augmentation~\cite{tan2019envdrop} broaden linguistic and visual coverage during
+navigator training, while text style transfer rewrites surface form while aiming
+to preserve content~\cite{jin2022styletransfer}. CERTIN asks a different
+deployment question: when a frozen navigator has already been released, can a
+front-end repair the current user's input without changing the navigator or
+forgetting other users? SCFE is the repairer instance used in this paper: a
+per-user flan-T5-base~\cite{chung2022flant5,raffel2020t5} canonicalizer trained
+on styled-to-canonical pairs with zero navigator gradient. The framework does
+not depend on this particular model; any input repairer can be wrapped by the
+same certified decision rule.
+
+\paragraph{Selective prediction, abstention, and input repair.}
+Selective prediction and robot uncertainty systems often decide when a model
+should abstain, defer, or ask for help; KnowNo, for example, calibrates
+uncertainty so a robot planner can ask for assistance rather than act
+unreliably~\cite{ren2023knowno}. CERTIN is related in spirit but differs in the
+action it certifies. It is not simple output-side abstention: the gate chooses
+between \emph{repair} and \emph{keep}, then re-submits the resulting instruction
+to the same frozen VLN policy. Keeping the raw instruction is an abstention from
+repair, not an abstention from the navigation task. This repair-or-keep framing
+is essential because unconditional input repair can create new failures even
+when the original instruction would have succeeded.
+
+\paragraph{Distribution-free calibration and risk control.}
+Conformal risk control calibrates monotone risk controls in
+expectation~\cite{angelopoulos2024crc}; Learn-Then-Test gives a general recipe
+for high-probability control of possibly non-monotone risks~\cite{angelopoulos2021ltt};
+and betting confidence sequences provide tight finite-sample bounds for bounded
+means~\cite{waudbysmith2024betting}. We do not propose a new calibration
+algorithm. Instead, CERTIN instantiates a two-sided certified net-benefit object
+for embodied input repair: with high probability over calibration, the selected
+repair-or-keep gate must satisfy both a harm ceiling and a positive net-benefit
+floor for a frozen VLN policy.

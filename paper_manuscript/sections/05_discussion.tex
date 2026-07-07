@@ -1,0 +1,122 @@
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\paragraph{The cleanest repairer evidence: cross-generator recovery to parity.}
+The strongest evidence that SCFE is a useful repairer inside CERTIN is
+\emph{cross-generator} transfer (\autoref{tab:crossgen}). The IR2R styling used
+at test time is produced by a \emph{different model family} (Qwen2.5-VL-7B
+\cite{qwen25vl}), anchored only by benchmark exemplars, whereas the rewriter was
+trained on Claude-generated GSA-R2R style. Applied frozen and zero-shot, SCFE
+takes the Qwen-styled $-3.11$ SR loss back to statistical parity with the clean
+baseline ($+2.38$ recovery, $p=1.6\times10^{-3}$; scfe$-$standard $-0.72$,
+$p=0.29$, n.s.). The train- and test-time stylings overlap by only word-Jaccard
+$0.41$ ($94.8\%$ of sentences $\le0.6$, $22.8\%$ novel tokens), so the rewriter
+recovers a \emph{surface it never trained on}. This directly rebuts the
+``you just invert your own LLM transform'' objection: the canonicalization is
+generator-agnostic, not a learned inverse of one generator. This is repairer
+evidence, not real-user evidence.
+
+\paragraph{A second official navigator gives partial recovery, not parity.}
+The Uni-NaVid transfer (\autoref{tab:uninavid}) is intentionally reported with a
+weaker conclusion than IR2R. It uses the official open-source Uni-NaVid-7B
+checkpoint with no retraining and changes only the instruction text. Under the
+same styled/scfe VLN-CE arms, SCFE recovers $+5.61$ SR over the styled arm
+($p=7.8\times10^{-4}$), improves SPL/nDTW and distance-to-goal, and nearly
+restores oracle success. But it remains below the raw R2R-CE instruction arm
+($-4.47$ SR, $p=0.0073$). This makes the result useful as \emph{backbone
+portability} evidence for instruction-side repair, while preventing an
+overclaim that SCFE universally restores every frozen navigator to clean parity.
+
+\paragraph{Intervene on the input, not the navigator (now empirical).}
+CERTIN's choice to repair the instruction rather than fine-tune the frozen
+navigator is supported empirically, not only architecturally (\autoref{tab:navft}).
+Fine-tuning the
+official checkpoint on the deployed user's styled paths gains \emph{less} on that
+very user ($+4.67$ vs.\ SCFE $+7.83$) \emph{and} forgets a canonical user
+(rachel $-2.67$, vs.\ SCFE $+0.06$, zero forgetting). It also costs $\sim$91~min
+and a $2$~GB checkpoint \emph{per user} and breaks frozen-checkpoint
+composability. Because the persistent-memory navigator has \emph{no persistent
+text-memory channel} (it stores scene geometry; its BERT instruction encoder is
+transient), user style is structurally orthogonal to its memory, and the input is
+the correct place to act.
+
+\paragraph{Per-user adaptation remains the main deployment mode.}
+The SCFE repairer used by CERTIN is \emph{per-user adaptation}: the rewriter is trained on the deployed
+user's own style and is most effective there (MODE=self pooled $+4.00$ vs.\
+MODE=all $+3.23$; note MODE=self is a single seed against a 3-seed mean, so this
+ordering is suggestive, not power-matched). The new leave-one-user-out universal-converger probe
+shows that cross-user canonicalization is possible without target-user labels (pooled $+1.47$ SR,
+$p=0.029$), but it is weaker than per-user SCFE and highly user-dependent: \texttt{sheldon} drives
+most of the gain, while \texttt{keith} regresses. We therefore treat LOUO as evidence of limited
+cross-user generalization and as a useful initialization for few-shot adaptation, not as a
+replacement for the deployed-user training regime. A robot is \emph{persistently deployed} to one
+scene and one operator whose style is stable, so optimizing for that user remains the correct
+objective.
+
+\paragraph{Canonical supervision is an onboarding assumption.}
+The per-user SCFE results should not be read as label-free deployment: training the rewriter requires
+styled$\rightarrow$canonical supervision for the target user. In the benchmark this supervision is
+available because each styled instruction is aligned with a canonical route instruction; in a real
+deployment it would have to come from an onboarding/calibration phase, for example a small set of
+user instructions canonicalized by a human, a trusted tool, or a semi-automatic workflow. We
+therefore report a label-regime ladder rather than hiding this assumption. With zero target-user
+canonical labels, the LOUO/unpaired probes give modest and heterogeneous gains, while the stricter
+no-canonical-GT stress test in \autoref{sec:zeroshot_deploy} is negative: two untrained flan-T5
+zero-shot repairers have pooled $\Delta$SR $-0.34$ and $-0.60$, with harm exceeding help. This does
+not invalidate CERTIN; it separates \emph{repairer strength} from \emph{deployment gating}. Using
+only $Y_{\rm raw}$, $Y_{\rm rewrite}$, and edit magnitude, CERTIN returns no positive certificate for
+any user/region/alpha cell, so the weak zero-shot repairers would be kept off. The paper's deployment
+claim is consequently calibrated per-user repair plus outcome-only certification, not free
+unsupervised adaptation.
+
+\paragraph{Honest scope: where the wrapped repairer wins, and where it ties.}
+We do \emph{not} claim to beat all LLMs on success rate. The same architecture
+left \emph{untrained} recovers $\approx0$ (paraphrase / generic zero-shot both
+n.s.; flan-T5 few-shot actively \emph{hurts}, $-13.67$ on moira; and full
+no-canonical-GT zero-shot repair is net negative in \autoref{tab:zeroshot_deploy}), so per-user
+training---not generic prompting or re-tokenization---is what works. The only
+method that approaches SCFE is a $33\times$-larger 7B LLM, which \emph{ties} SCFE
+on the most style-OOD user (moira, few-shot $+7.00$ vs.\ $+7.83$) but trails on
+sheldon ($+1.83$ vs.\ $+5.28$; \autoref{tab:baselines}). Thus SR-superiority over
+a large LLM is not absolute. For CERTIN, this establishes SCFE as a strong,
+efficient wrapped repairer: it matches the LLM-oracle/clean baseline and a far
+larger LLM while running at $248$M params, $1.08$~GB VRAM, $\$0$, offline and
+private, with zero navigator gradient and zero forgetting (\autoref{tab:ops}).
+The framework contribution remains the certified selective repair decision.
+
+\paragraph{Synthetic style, audited for faithfulness.}
+The styled instructions are synthetic (GSA-R2R User-split personas; IR2R
+restyled by LLM role-play). To ensure style transfer does not silently corrupt
+the route, we audited rewrites for navigation-token faithfulness and found
+$0$ real route errors. This control also bounds the cross-generator headroom:
+the Qwen styling we report is milder than Claude's ($-3.11$ vs.\ $-6.51$ SR), and
+an aggressively-ornate setting raised headroom to $-9.88$ but a faithfulness
+audit found $37.4\%$ direction-token substitutions (e.g.\ left $\to$ ``portward'')
+that corrupt the route. We therefore report the faithful milder setting:
+controlling the style-vs-corruption confound is a rigor requirement, not a
+weakness.
+
+\paragraph{Baseline labeling.}
+The two benchmarks use different baseline provenance, stated plainly. On
+GSA-R2R the navigator is the \emph{official released} GR-DUET checkpoint
+\cite{gsavln}, so its absolute numbers are citable. For IR2R no official weights
+were released, so we use our own \emph{GR-DUET reproduction}
+(CLIP-ViT-B/16, val\_unseen SR $80.1$); the published GR-DUET reports SR $73$
+\cite{memoir}, and we attribute the gap to stronger features and augmentation.
+Crucially, the SCFE effect is a \emph{within-navigator paired delta}
+($\Delta$SR on identical episodes), valid regardless of the absolute strength of
+the underlying baseline.
+
+\paragraph{Remaining caveats and future work.}
+Several honest caveats remain. SCFE's gain is \emph{monotone in style-OOD
+severity only in Residential}; in Non-residential the ordering breaks (keith
+$+3.44 >$ sheldon $+2.50$). The navigator-FT arm is a modest $1000$-iteration
+run---longer FT would trade more moira gain for more rachel forgetting---and a
+full clean-R2R catastrophic-forgetting evaluation is deferred. The memory-ablated
+DUET-style condition is only a robustness footnote: it is the GR-DUET weights
+evaluated with persistent memory off, \emph{not} a DUET trained from scratch, so
+SCFE's effect there is mixed (pooled $+1.54$); we lean on the cross-generator
+IR2R result instead. Future work includes real-user evidence, bootstrap CIs and
+more styling samples to tighten variance, a broader and more naturalistic
+persona set (and a second IR2R-User persona beyond moira), and a true
+from-scratch DUET to replace the memory-ablated proxy.

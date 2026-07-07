@@ -1,0 +1,166 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Problem: input-shift repair for a frozen policy}
+We target the \emph{persistent deployment} setting of vision-and-language
+navigation (VLN): a robot is fielded in a fixed scene and serves a \emph{specific}
+end user over many episodes. The user issues instructions in a stable personal
+\emph{style} $S$ (e.g., ornate, technical, colloquial), but the routes they
+describe are the same canonical paths used to train the navigator. Formally, let
+$x_C$ denote a canonical R2R-style instruction for a route and let $x_S=T_S(x_C)$
+be the user's stylistic realization of the \emph{same} route, where $T_S$ is an
+input transform that alters surface form but preserves navigation semantics. A
+frozen navigator $\pi$, trained on canonical style, predicts $a=\pi(x,V)$ from
+instruction $x$ and visual stream $V$. Because $\pi$ never sees style-$S$ language
+in training, styled instructions are out-of-distribution (OOD) and degrade
+success. User style is one instance of a broader phenomenon---\emph{any} input
+distribution shift a frozen policy is brittle to (paraphrase, ASR noise, a new
+persona); our framework treats style as the primary instance and we verify a
+second, non-style shift in \S\ref{sec:experiments}.
+
+We place adaptation at the \emph{instruction input}, leaving $\pi$ untouched, via
+a repair map $g$ that we may apply or withhold per instruction. The paired
+headline metric is
+\begin{equation}
+\Delta\mathrm{SR}=\mathrm{SR}\big(\pi(\hat{x},V)\big)-\mathrm{SR}\big(\pi(x_S,V)\big),
+\label{eq:dsr}
+\end{equation}
+the change in success rate (SR) when the raw input $x_S$ is replaced by a repaired
+one $\hat{x}=g(x_S)$, on \emph{identically} paired episodes (same route, same
+start), with McNemar's test for significance.
+
+\subsection{Why intervene on the input, not the navigator}
+Modern persistent navigators such as GR-DUET \cite{gsavln} accumulate experience
+in a \emph{visual graph memory}: nodes store panoramic geometry and visual
+features, enabling cross-episode reuse of scene structure. Crucially this memory
+is \emph{geometric}, not linguistic---it has no persistent channel that represents
+instruction \emph{style}. Style is therefore orthogonal to, and structurally
+non-redundant with, the navigator's state: no amount of accumulated graph memory
+can absorb a stylistic shift in the input language. Intervening at the input also
+keeps $\pi$ frozen, so the front-end is \emph{composable} (drop-in across
+navigators and benchmarks), incurs \emph{zero navigator gradient}, and causes
+\emph{zero catastrophic forgetting}---advantages we quantify against navigator
+fine-tuning in \S\ref{sec:experiments}. The non-redundancy is constructive in our data:
+the GSA-R2R User split provides five personas issuing instructions for the
+\emph{same}, path-aligned routes, isolating style as the sole source of OOD
+degradation.
+
+\subsection{The repairer is a plug-in; the contribution is the certified decision}
+We instantiate the repair map $g$ as flan-T5-base \cite{raffel2020t5,chung2022flant5}
+fine-tuned per user on styled$\rightarrow$canonical pairs (prefix
+\texttt{"normalize navigation instruction to plain style:"}), with zero navigator
+gradient. We emphasize that $g$ is an \emph{interchangeable component}: any
+repairer---a small fine-tuned model, a cloud LLM, a rule-based normalizer---slots
+into the same framework, and our central claims are properties of the
+\emph{decision} of when to apply $g$ and of \emph{certificates} on its effect, not
+of any particular $g$. Indeed (\S\ref{sec:experiments}) we show that na\"ively always
+applying $g$ is provably suboptimal and that a cloud-LLM $g$ does not remove the
+need for the decision. We adopt per-user training because it matches the task---a
+persistently deployed robot collects its single user's instructions---but we also
+evaluate a separate leave-one-user-out \emph{universal converger} as a controlled
+cross-user generalization probe. That probe is not the main CERTIN deployment mode:
+it tests whether other users' styled$\rightarrow$canonical pairs can train a
+label-free front-end for a held-out user, whereas CERTIN's certified decision is
+calibrated for the deployed user.
+
+\paragraph{Where do canonical targets come from?}
+We do \emph{not} assume that canonical labels appear for free in deployment. In
+GSA-R2R, styled user instructions are path-aligned with R2R-style references, so
+the benchmark gives a legitimate styled$\rightarrow$canonical supervision signal.
+We treat the main per-user SCFE results as a \emph{calibrated/onboarding}
+setting: before deployment, the system obtains a modest set of paired examples
+for the target user, either from benchmark references, a human annotator, or a
+semi-automatic canonicalization workflow. This is distinct from a label-free
+setting. When target-user canonical labels are unavailable, we evaluate the
+leave-one-user-out universal converger, the weak unpaired reranker, and a
+separate no-canonical-GT stress test. The distinction is important: canonical
+targets are needed to \emph{train} a supervised SCFE repairer, but CERTIN's
+outcome certificate for an already proposed repairer only needs paired navigator
+outcomes $(Y_{\text{raw}},Y_g)$ and a label-free score such as edit magnitude.
+When only a small onboarding set is available, we evaluate few-shot adaptation
+with $k\in\{1,5,10,20,50\}$ target-user pairs.
+
+\subsection{Certificate 1: the achievable ceiling of input repair}
+\label{sec:cert1}
+For a reference repairer $c$, the paired outcomes $(Y_{\text{raw}},Y_c)\in\{0,1\}^2$
+(success of $\pi$ on $x_S$ vs.\ on $c(x_S)$) partition episodes into four cells:
+\textsc{Robust}$(1,1)$, \textsc{Recoverable}$(0,1)$, \textsc{Fragile}$(1,0)$, and
+\textsc{Irreducible}$(0,0)$. Let $\rho_c=\Pr[\textsc{Recoverable}]$ and
+$\phi_c=\Pr[\textsc{Fragile}]$. By a one-line accounting identity, $\rho_c$
+\emph{upper-bounds the net benefit of \emph{any} keep-or-apply gate} using $c$
+(attained by the ideal gate that keeps every recoverable and abstains on every
+fragile episode), whereas \emph{always}-applying $c$ attains only $\rho_c-\phi_c$;
+hence the headroom a \emph{selective} policy can add over unconditional repair is
+precisely the fragile mass $\phi_c$. The identity is elementary; its value is to
+turn ``does repair help?'' into a measurable ceiling for the (policy $\times$ shift) pair. This decomposition is
+a property of the (policy $\times$ shift) pair, not of any rewriter.
+
+Crucially, the irreducible mass can be lower-bounded \emph{without any LLM}. Using
+the path-aligned cross-persona structure of GSA-R2R, an episode on which the worst
+user fails and on which \emph{no other persona's real benchmark instruction}
+succeeds is a conservative irreducible-loss witness under the available
+cross-persona benchmark instructions. It does not prove that no possible surface
+phrasing could ever recover that route; it lower-bounds irreducible loss for the
+observed benchmark witness set. This multi-witness estimate (\S\ref{sec:experiments})
+makes the ceiling \emph{synthetic-data-robust}---it never invokes the LLM that
+produced the canonicalization targets.
+
+\subsection{Certificate 2: a two-sided, high-probability net-benefit certificate}
+\label{sec:cert2}
+We expose a label-free score $b(x)$ (the repairer's edit magnitude $d(x,g(x))$; a
+canonical input is left nearly unchanged, an OOD one is heavily edited) and gate
+\begin{equation}
+G_\lambda(x)=\begin{cases} g(x) & b(x)\ge\lambda\\ x & \text{otherwise (abstain),}\end{cases}
+\end{equation}
+where abstaining returns the policy's native behavior (zero harm by construction).
+For the threshold family $\Lambda=\{\lambda_1<\dots<\lambda_m\}$ define the
+per-threshold harm and net-benefit
+\begin{align}
+\mathrm{Harm}(\lambda)&=\Pr[b\!\ge\!\lambda,\,Y_{\text{raw}}\!=\!1,\,Y_g\!=\!0],\\
+\mathrm{NB}(\lambda)&=\Pr[b\!\ge\!\lambda,\,Y_{\text{raw}}\!=\!0,\,Y_g\!=\!1]-\mathrm{Harm}(\lambda).
+\end{align}
+$\mathrm{Harm}$ is the rate of \emph{new} failures the front-end introduces
+(monotone decreasing in $\lambda$); $\mathrm{NB}$ is the net success gain over
+keeping the raw input and is \emph{non-monotone} in $\lambda$.
+
+\paragraph{Certificate.} Given a user-chosen harm budget $\alpha$, target floor
+$g_0$, and risk $\delta$, we return the set of thresholds for which,
+\emph{simultaneously}, $\mathrm{Harm}(\lambda)\le\alpha$ \emph{and}
+$\mathrm{NB}(\lambda)\ge g_0$, with probability at least $1-\delta$ over the
+calibration draw. For each $\lambda$ we form a one-sided
+Waudby--Smith--Ramdas betting bound \cite{waudbysmith2024betting} (upper on
+$\mathrm{Harm}$, lower on $\mathrm{NB}$; tight and variance-adaptive, with no additive range
+penalty---materially tighter than Hoeffding or empirical-Bernstein on our paired,
+mostly-concordant data); requiring \emph{both} per threshold is an
+intersection-union test that needs no within-threshold correction, and we control
+the family-wise error across $\Lambda$ by Bonferroni at level $\delta/(2m)$ per
+bound. We deploy the certified threshold of maximum coverage.
+\emph{Guarantee (informal).} Under exchangeability of the user's calibration and
+deployment instructions, with probability $\ge 1-\delta$ over the calibration draw,
+every returned threshold $\lambda$ satisfies $\mathrm{Harm}(\lambda)\le\alpha$ and
+$\mathrm{NB}(\lambda)\ge g_0$ on the deployment distribution.
+
+\paragraph{Relation to conformal calibration.} We are explicit that the
+calibration machinery is \emph{not} new: conformal risk control
+\cite{angelopoulos2024crc} certifies a single monotone risk in expectation and does
+not fit our object, which is \emph{two-sided} (a harm ceiling \emph{and} a
+non-monotone net-benefit floor) and high-probability; the existing Learn-Then-Test
+framework \cite{angelopoulos2021ltt} is designed exactly for high-probability
+control of multiple, possibly non-monotone risks, and we apply it directly (the two
+constraints form a per-threshold intersection-union test, with Bonferroni across
+the grid). Our contribution is therefore not a new estimator but the \emph{object}
+and its instantiation for embodied input repair: a certified, abstaining
+input-repair decision for a frozen black-box navigation policy, which (unlike
+output-side abstention such as KnowNo \cite{ren2023knowno}) repairs and re-admits
+the instruction rather than deferring the task.
+
+\paragraph{What the score buys, honestly.} The score is a \emph{help concentrator},
+not a harm detector: edit magnitude does not predict which individual repair will
+backfire (harm is, if anything, slightly higher among heavily edited inputs), but
+heavily edited inputs concentrate \emph{help}, which is what yields a positive
+certified frontier (\S\ref{sec:experiments}). We also report a negative result---the
+frozen navigator's own action-entropy is \emph{not} a better score than edit
+magnitude---and stress that the certificate is valid for \emph{any} score; a
+weaker score only shrinks coverage, never validity. For canonical users the
+certified floor is correctly $\approx 0$: the framework abstains where there is no
+benefit to promise.

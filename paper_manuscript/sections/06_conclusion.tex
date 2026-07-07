@@ -1,0 +1,31 @@
+\section{Conclusion}
+We presented CERTIN, a certified selective input-repair framework for frozen VLN
+policies under persistent user-style shift. CERTIN treats the repairer as a
+plug-in and makes the deployment decision the main object: repair only when the
+calibrated evidence supports it, otherwise keep the original instruction and run
+the frozen navigator unchanged. Its first certificate decomposes recoverable,
+fragile, and irreducible outcomes, giving a recoverability ceiling for input
+repair and a conservative lower bound on irreducible loss. Its second certificate
+gives a two-sided high-probability guarantee: harm is bounded while net benefit
+is lower-bounded for the selected repair-or-abstain gate.
+
+SCFE is the strong, efficient repairer instance used inside CERTIN. As a
+per-user flan-T5-base canonicalizer, it runs offline, adds zero navigator
+gradient, preserves the frozen checkpoint, and avoids the forgetting observed
+under navigator fine-tuning. It recovers substantial style-OOD loss on GSA-R2R,
+transfers to IR2R and to a different styling generator, and provides meaningful
+positive headroom for the certified decision. On the official open-source
+Uni-NaVid checkpoint, without retraining, it also recovers $+5.61$ SR of a
+$-10.08$ styled-instruction drop, although not to raw parity.
+
+The scope remains deliberately bounded. The style personas are synthetic, so
+real-user evidence is future work rather than an established result. The method
+is primarily calibrated per-user adaptation for a persistent deployment: target-user
+canonical supervision must come from benchmark alignment or an onboarding workflow,
+rather than being assumed available by default. A controlled leave-one-user-out universal-converger probe shows
+modest pooled cross-user repair without target-user labels, but the gains are
+heterogeneous and do not replace deployed-user adaptation. In the stricter
+no-canonical-GT stress test, untrained zero-shot repairers are net harmful, and
+CERTIN's outcome-only gate correctly returns no positive certificate. Within that
+scope, CERTIN reframes input repair from ``apply a rewriter'' to a certified
+repair-or-keep decision for frozen embodied policies.

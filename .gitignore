@@ -1,0 +1,41 @@
+# Python/runtime caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Local environments and logs
+.env
+.venv/
+venv/
+*.log
+*.tmp
+*.bak
+
+# Heavy local data, checkpoints, and vendored dependencies
+downloads/
+official_ckpt/
+third_party/
+experiments/
+people_exp/
+gr_duet_src/datasets
+
+# LaTeX build artifacts; keep source .tex/.bib/.sty/.bst files tracked
+paper_manuscript/*.aux
+paper_manuscript/*.bbl
+paper_manuscript/*.blg
+paper_manuscript/*.fdb_latexmk
+paper_manuscript/*.fls
+paper_manuscript/*.log
+paper_manuscript/*.out
+paper_manuscript/*.pdf
+paper_manuscript/*.synctex.gz
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

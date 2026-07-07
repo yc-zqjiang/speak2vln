@@ -1,0 +1,138 @@
+\section{Introduction}
+
+% TODO(author): draw the real teaser figure to match this caption
+% (styled instruction -> SCFE rewriter -> canonical instruction -> frozen navigator).
+\begin{figure}[t]
+\centering
+\fbox{\parbox[c][3.2cm][c]{0.92\columnwidth}{\centering\itshape
+Teaser placeholder --- styled user instruction $x_S$ $\rightarrow$ SCFE rewriter $g$
+$\rightarrow$ canonical $x_C$ $\rightarrow$ \textbf{frozen} navigator $\pi$.
+(Replace with figure.)}}
+\caption{SCFE canonicalizes a deployed user's styled instruction back
+in-distribution before a \textbf{frozen} VLN navigator, recovering
+style-induced success loss with zero navigator gradient, no fine-tuning, and
+no forgetting.}
+\label{fig:teaser}
+\end{figure}
+
+Vision-and-language navigation (VLN) agents are trained on benchmarks such as
+R2R~\cite{anderson2018r2r} whose instructions follow a single, fairly uniform
+\emph{writing style}. Yet the deployment regime that motivates much recent work
+is markedly different: a service robot is \emph{persistently deployed} to one
+environment and serves a \emph{specific user} over a long horizon. That user
+issues commands in their own stable idiom---ornate and verbose, terse and
+technical, or loosely colloquial---rather than in the clipped, canonical phrasing
+of R2R. We show that this stylistic mismatch is a concrete failure mode: when the
+same routes are re-expressed in a user's persona style, a strong frozen navigator
+loses success across both regions of GSA-R2R (e.g.\ an ornate user drops to
+$51.7$ SR and a technical user to $54.5$ SR in the Residential region) and forfeits
+$6.51$ SR on a cross-benchmark IR2R transfer. The geometry of the task is
+unchanged; only the surface form of the language is out-of-distribution (OOD).
+
+A natural reflex is to fine-tune the navigator on styled data. We argue this is
+both architecturally ill-matched and---as we show empirically---dominated by
+intervening on the input. The state-of-the-art persistent-memory navigator,
+GR-DUET~\cite{gsavln}, accumulates a visual--topological memory of the scene
+across episodes; its persistent state is \emph{geometric}, and it exposes
+\emph{no persistent text-memory channel} in which a user's style could be stored
+or absorbed (it has a per-episode BERT instruction encoder, but its cross-episode
+graph memory is text-free). User style is therefore structurally
+\emph{orthogonal} to what the navigator's memory represents---non-redundant with
+scene geometry. The principled place to intervene is thus not the frozen
+navigator and its hard-won memory, but the \emph{input instruction text} itself,
+before it ever reaches the agent (\autoref{fig:teaser}).
+
+We introduce \textbf{SCFE} (Style-Canonicalizing Front-End): a lightweight
+flan-T5-base~\cite{chung2022flant5,raffel2020t5} rewriter that maps a user-style
+instruction back into canonical R2R style and hands the canonicalized text to a
+\emph{completely frozen} navigator. SCFE adds \emph{zero navigator gradient}: the
+navigator's weights, memory, and visual features are untouched, so SCFE composes
+with an off-the-shelf, officially released checkpoint and never forgets. Because
+deployment is single-user, SCFE is trained \emph{per user} on that user's own
+style, which we show is both \emph{necessary} and \emph{sufficient}---no
+multi-user style corpus is required. A \emph{label-free OOD gate}, derived from
+the rewriter's own edit magnitude, abstains on users whose style is already
+canonical, making the front-end harmless when there is nothing to fix.
+
+Empirically, canonicalizing the input recovers most of the style-induced loss.
+On the official frozen GR-DUET baseline, SCFE lifts the ornate user by $+7.83$ SR
+and the technical user by $+5.28$ SR in Residential (McNemar $p\!=\!9\text{e-}6$
+and $p\!=\!0.013$), \emph{statistically matching the LLM-oracle and clean-baseline
+ceiling (parity)}; the gains are \emph{monotone in style-OOD severity within
+Residential}, a mechanism signature rather than a blanket boost. The effect holds
+in both GSA-R2R regions. Crucially, reusing the very same rewriter
+\emph{zero-shot} transfers not just across \emph{benchmarks} but across
+\emph{generators}: when IR2R is re-styled by a different model family
+(Qwen2.5-VL-7B~\cite{qwen25vl}) that shares only word-Jaccard $0.41$ with the
+training styling, the frozen rewriter still recovers styling loss to parity with
+clean instructions ($+2.38$, $p\!=\!1.6\text{e-}3$; vs.\ standard $-0.72$, n.s.;
+\autoref{tab:crossgen}). Recovering a surface it never trained on rebuts the
+concern that SCFE merely inverts its own generator's transform.
+
+We further establish, head-to-head, that per-user \emph{training} is what
+matters---not re-tokenization, generic prompting, or sheer model scale. The
+\emph{same} flan-T5-base architecture left \emph{untrained} (paraphrase or
+generic zero-shot canonicalization) recovers essentially nothing
+($\le\!+0.67$ SR, n.s.; \autoref{tab:baselines}), so training is necessary. The
+only baseline that approaches SCFE is a $33\times$ larger $7$B LLM with few-shot
+prompting, which ties SCFE on the most-OOD user (moira, $+7.00$) but trails on the
+technical user (sheldon, $+1.83$ vs.\ $+5.28$). SCFE matches or beats it at
+$1/33$ the parameters, $1/15$ the VRAM, and $\$0$/offline/on-device inference
+versus per-call API cost (\autoref{tab:ops}). Finally, fine-tuning the navigator
+itself on the same styled data---the obvious alternative---\emph{underperforms}
+SCFE on the trained user ($+4.67$ vs.\ $+7.83$) while inducing forgetting on an
+already-canonical user ($-2.67$ SR) and costing a $2$ GB per-user checkpoint that
+breaks frozen-checkpoint composability; SCFE has \emph{zero} forgetting
+($+0.06$ on that user; \autoref{tab:navft}). ``Intervene on the input, not the
+navigator'' is thus an empirical result, not an assertion.
+
+We frame our claims honestly. The style personas are synthetic
+(GSA-R2R User-split personas; IR2R styled by LLM role-play), audited for
+navigation-token faithfulness ($0$ real route errors); the cross-generator Qwen
+styling is milder than the training styling, and we report the
+faithfulness-audited setting rather than a more aggressive one that corrupts
+direction tokens. SCFE is positioned as \emph{per-user adaptation}---not zero-shot
+generalization to \emph{unseen} users, consistent with the persistent-deployment
+task. A capable $7$B LLM can tie SCFE on the single most-OOD user, so our claim is
+not SR-superiority over all LLMs but \emph{Pareto-optimality}: equal-or-better
+success at a fraction of the footprint, $\$0$, offline, with zero navigator
+gradient and zero forgetting. All reported effects are within-navigator paired
+deltas, valid independently of the baseline's absolute strength.
+
+\noindent\textbf{Contributions.}
+\begin{itemize}
+  \item We identify and quantify \emph{user-style OOD} as a distinct failure mode
+        for persistent-memory VLN: re-styling the same routes degrades a frozen
+        GR-DUET navigator across both GSA-R2R regions and on a cross-benchmark
+        IR2R transfer, with the loss largest for the most stylistically extreme
+        users. We argue, and then empirically confirm, that because the
+        navigator's persistent memory is geometric with no text-memory channel,
+        user style is structurally orthogonal to it and the correct intervention
+        point is the \emph{input instruction text}.
+  \item We propose \textbf{SCFE}, a lightweight ($248$M) flan-T5-base
+        style-canonicalizing front-end that rewrites styled instructions to
+        canonical R2R style with \emph{zero navigator gradient}, trained
+        \emph{per user}, and equipped with a \emph{label-free OOD gate} that
+        abstains on already-canonical users.
+  \item We show SCFE recovers large success gains on style-OOD users to
+        \emph{parity} with the clean and LLM-oracle ceilings (monotone in
+        Residential) in \emph{both} GSA-R2R regions on the official released
+        GR-DUET baseline, and that the \emph{same frozen rewriter} transfers
+        zero-shot \emph{across benchmarks and across generators}---recovering a
+        different model family's styling to parity (\autoref{tab:crossgen}), which
+        rules out self-inversion of the training generator.
+  \item Through controlled head-to-heads we establish that per-user training is
+        \emph{necessary} (the same architecture untrained recovers
+        $\approx\!0$; \autoref{tab:baselines}) and \emph{sufficient}: SCFE matches
+        a $33\times$ larger $7$B LLM on the most-OOD user and beats it elsewhere
+        at $1/33$ the footprint and $\$0$/offline (\autoref{tab:ops}), and beats
+        navigator fine-tuning on the trained user while incurring \emph{zero}
+        forgetting (\autoref{tab:navft}). Together these make SCFE a
+        \emph{Pareto-optimal} style front-end: equal-or-better success at $248$M
+        params, $\$0$, offline, zero navigator gradient, and zero forgetting.
+  \item We further establish that \emph{per-user data suffices} (self-only pooled
+        $+4.00 \ge$ multi-user $+3.23$; the self run is single-seed and not
+        power-matched to the $3$-seed multi-user mean) and that the
+        edit-magnitude gate keeps SCFE harmless to in-distribution users,
+        providing a deployable, navigator-agnostic recipe for style robustness.
+\end{itemize}

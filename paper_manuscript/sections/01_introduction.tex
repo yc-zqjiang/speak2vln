@@ -1,0 +1,170 @@
+\section{Introduction}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize,node distance=3.2mm,>=latex,
+  box/.style={draw,rounded corners,inner sep=2.6pt,align=center},
+  frozen/.style={draw,rounded corners,inner sep=2.6pt,align=center,fill=black!7}]
+\node[box] (x) {styled $x_S$};
+\node[box,diamond,aspect=2,right=of x] (g) {$b(x_S)\!\ge\!\lambda$?};
+\node[box,above right=2mm and 5mm of g] (rep) {repair $g(x_S)$};
+\node[box,below right=2mm and 5mm of g] (keep) {keep $x_S$ (abstain)};
+\node[frozen,right=10mm of g] (pi) {frozen\\navigator $\pi$};
+\draw[->] (x) -- (g);
+\draw[->] (g.north) to[out=60,in=180] (rep.west);
+\draw[->] (g.south) to[out=-60,in=180] (keep.west);
+\draw[->] (rep.east) to[out=0,in=120] (pi.north west);
+\draw[->] (keep.east) to[out=0,in=-120] (pi.south west);
+\end{tikzpicture}
+\caption{\textbf{CERTIN} wraps an interchangeable repairer $g$ in a label-free,
+\emph{certified} gate: it repairs a deployed user's styled instruction only when a
+score $b$ exceeds a calibrated threshold and otherwise abstains, feeding a
+\textbf{frozen} navigator. Certificate~1 bounds the achievable gain; Certificate~2
+certifies harm~$\le\alpha$ \emph{and} net benefit~$\ge g^*$ with probability
+$1{-}\delta$. Zero navigator gradient, no fine-tuning, no forgetting.}
+\label{fig:teaser}
+\end{figure}
+
+Vision-and-language navigation (VLN) agents are trained on benchmarks such as
+R2R~\cite{anderson2018r2r} whose instructions follow a single, fairly uniform
+\emph{writing style}. Yet the deployment regime that motivates much recent work
+is markedly different: a service robot is \emph{persistently deployed} to one
+environment and serves a \emph{specific user} over a long horizon. That user
+issues commands in their own stable idiom---ornate and verbose, terse and
+technical, or loosely colloquial---rather than in the clipped, canonical phrasing
+of R2R. We show that this stylistic mismatch is a concrete failure mode: when the
+same routes are re-expressed in a user's persona style, a strong frozen navigator
+loses success across both regions of GSA-R2R (e.g.\ an ornate user drops to
+$51.7$ SR and a technical user to $54.5$ SR in the Residential region) and forfeits
+$6.51$ SR on a cross-benchmark IR2R transfer. The geometry of the task is
+unchanged; only the surface form of the language is out-of-distribution (OOD).
+
+A natural reflex is to fine-tune the navigator on styled data. We argue this is
+both architecturally ill-matched and---as we show empirically---dominated by
+intervening on the input. The state-of-the-art persistent-memory navigator,
+GR-DUET~\cite{gsavln}, accumulates a visual--topological memory of the scene
+across episodes; its persistent state is \emph{geometric}, and it exposes
+\emph{no persistent text-memory channel} in which a user's style could be stored
+or absorbed (it has a per-episode BERT instruction encoder, but its cross-episode
+graph memory is text-free). User style is therefore structurally
+\emph{orthogonal} to what the navigator's memory represents---non-redundant with
+scene geometry. The principled place to intervene is thus not the frozen
+navigator and its hard-won memory, but the \emph{input instruction text} itself,
+before it ever reaches the agent (\autoref{fig:teaser}).
+
+But intervening on the input is not free: applying a rewriter unconditionally
+turns navigator \emph{successes} into failures on a non-trivial fraction of
+episodes, and---strikingly---$73.5\%$ of those new failures persist even under an
+\emph{LLM-oracle} rewrite. The harm is therefore intrinsic to intervening on an
+instruction the frozen policy already handles, not a defect of a weak rewriter, so
+the right object of study is not a better rewriter but a \emph{certified decision}
+of \emph{when} to intervene. We introduce \textbf{CERTIN} (CERTified selective
+INput-repair), which treats the repairer as an interchangeable plug-in---here a
+lightweight per-user flan-T5-base~\cite{chung2022flant5,raffel2020t5} canonicalizer
+with \emph{zero navigator gradient}---and wraps it in two distribution-free
+certificates for a frozen black-box policy. \emph{Certificate~1} decomposes the
+style-induced loss over the success counterfactual and yields a distribution-free
+\emph{achievable ceiling} for any input repair, plus an \emph{LLM-free} lower bound
+on the irreducible loss using only real cross-persona instructions.
+\emph{Certificate~2} certifies, with high probability over the calibration draw, a
+\emph{two-sided} guarantee on a label-free per-instruction gate---harm $\le\alpha$
+\emph{and} a net-benefit floor $g^*$ \emph{simultaneously}; because net benefit is
+non-monotone in the gate threshold, standard conformal risk control does not apply,
+and we use the existing Learn-Then-Test calibration with betting bounds. Our claim
+is the certified \emph{object} for embodied input repair, not new calibration
+machinery. The decision abstains for free on already-canonical users, so CERTIN
+only promises a benefit where calibration supports a positive certified floor.
+
+Before certifying selective repair, we first need a wrapped repairer with
+meaningful positive headroom. SCFE provides that evidence. On the official frozen
+GR-DUET baseline, this per-user repairer lifts the ornate user by $+7.83$ SR and
+the technical user by $+5.28$ SR in Residential (McNemar $p\!=\!9\text{e-}6$ and
+$p\!=\!0.013$), \emph{statistically matching the LLM-oracle and clean-baseline
+ceiling (parity)}; the gains are \emph{monotone in style-OOD severity within
+Residential}, a mechanism signature rather than a blanket boost. The effect holds
+in both GSA-R2R regions. Crucially, reusing the same repairer \emph{zero-shot}
+transfers not just across \emph{benchmarks} but across \emph{generators}: when
+IR2R is re-styled by a different model family (Qwen2.5-VL-7B~\cite{qwen25vl}) that
+shares only word-Jaccard $0.41$ with the training styling, the frozen repairer
+still recovers styling loss to parity with clean instructions ($+2.38$,
+$p\!=\!1.6\text{e-}3$; vs.\ standard $-0.72$, n.s.; \autoref{tab:crossgen}).
+Recovering a surface it never trained on rebuts the concern that SCFE merely
+inverts its own generator's transform.
+
+As repairer evidence, we further establish head-to-head that per-user
+\emph{training} is what
+matters---not re-tokenization, generic prompting, or sheer model scale. The
+\emph{same} flan-T5-base architecture left \emph{untrained} (paraphrase or
+generic zero-shot canonicalization) recovers essentially nothing
+($\le\!+0.67$ SR, n.s.; \autoref{tab:baselines}), so training is necessary. The
+only baseline that approaches SCFE is a $33\times$ larger $7$B LLM with few-shot
+prompting, which ties SCFE on the most-OOD user (moira, $+7.00$) but trails on the
+technical user (sheldon, $+1.83$ vs.\ $+5.28$). SCFE matches or beats it at
+$1/33$ the parameters, $1/15$ the VRAM, and $\$0$/offline/on-device inference
+versus per-call API cost (\autoref{tab:ops}). Finally, fine-tuning the navigator
+itself on the same styled data---the obvious alternative---\emph{underperforms}
+SCFE on the trained user ($+4.67$ vs.\ $+7.83$) while inducing forgetting on an
+already-canonical user ($-2.67$ SR) and costing a $2$ GB per-user checkpoint that
+breaks frozen-checkpoint composability; SCFE has \emph{zero} forgetting
+($+0.06$ on that user; \autoref{tab:navft}). ``Intervene on the input, not the
+navigator'' is thus an empirical result, not an assertion.
+
+We frame our claims honestly. The style personas are synthetic
+(GSA-R2R User-split personas; IR2R styled by LLM role-play), audited for
+navigation-token faithfulness ($0$ real route errors); the cross-generator Qwen
+styling is milder than the training styling, and we report the
+faithfulness-audited setting rather than a more aggressive one that corrupts
+direction tokens. SCFE is positioned primarily as \emph{per-user adaptation},
+consistent with the persistent-deployment task. We also include a
+leave-one-user-out universal-converger probe: it gives a modest pooled gain
+(+1.47 SR) without target-user canonical labels, but the effect is heterogeneous
+across users, so it is evidence of limited cross-user generalization rather than
+a replacement for per-user adaptation. We further run a stricter no-canonical-GT
+deployment stress test: untrained zero-shot flan-T5 repairers are net harmful, but
+CERTIN needs only paired outcomes and edit magnitude to return no positive
+certificate, correctly keeping them off. A capable $7$B LLM can tie SCFE on the
+single most-OOD user, so our claim is not SR-superiority over all LLMs but
+\emph{Pareto-optimality}: equal-or-better success at a fraction of the footprint,
+$\$0$, offline, with zero navigator gradient and zero forgetting. All reported
+effects are within-navigator paired deltas, valid independently of the baseline's
+absolute strength.
+
+\noindent\textbf{Contributions.}
+\begin{itemize}
+  \item We formulate the \textbf{CERTIN} problem setting: \emph{selective
+        input-shift repair for a frozen policy} in persistent-memory VLN. Because
+        the navigator's memory is
+        geometric with no text channel, user style (and more generally any input
+        shift) is structurally orthogonal to it, so one should intervene on the
+        \emph{instruction}, not the navigator. We further show this intervention is
+        \emph{intrinsically risky}---$73.5\%$ of the successes a rewriter breaks
+        stay broken even under an LLM oracle---so the contribution must be a
+        \emph{certified decision}, not a better rewriter.
+  \item We give \textbf{Certificate~1}, a recoverability decomposition that
+        upper-bounds the achievable gain of \emph{any} input repair and, via a
+        \emph{multi-witness} estimate using only real cross-persona instructions,
+        lower-bounds the irreducible loss \emph{without invoking any LLM}---a
+        synthetic-data-robust ceiling.
+  \item We give \textbf{Certificate~2}, a \emph{two-sided},
+        high-probability distribution-free certificate for input-space
+        intervention on a frozen black-box policy: a label-free gate is certified
+        to keep harm $\le\alpha$ \emph{and} net benefit $\ge g^*$ with probability
+        $1{-}\delta$ over calibration. Non-monotonicity of net benefit places this
+        beyond conformal risk control; we obtain it by Learn-Then-Test with betting
+        bounds, and verify empirical coverage ($\le3.7\%$ violation $<\delta$).
+        The certificate is \emph{score-agnostic} and abstains for free on
+        already-canonical users; it remains valid across a different navigator and
+        benchmark, a different styling generator, and a \emph{non-style} (ASR/typing)
+        shift as supplementary synthetic sensitivity evidence. In a no-canonical-GT
+        stress test, the same outcome-only gate refuses to certify harmful
+        zero-shot repairers. We also instantiate
+        it around Qwen and LLM-oracle repairers, where it is non-vacuous exactly
+        when the plug-in repairer supplies enough paired headroom.
+  \item The wrapped repairer, \textbf{SCFE} (a $248$M per-user flan-T5
+        canonicalizer with zero navigator gradient), is itself a strong, efficient
+        baseline: it recovers style-OOD loss to parity with the clean/LLM-oracle
+        ceiling in both GSA-R2R regions, transfers zero-shot across benchmarks and
+        generators, matches a $33\times$-larger $7$B LLM at $1/33$ the footprint
+        ($\$0$/offline), and beats navigator fine-tuning with \emph{zero}
+        forgetting (Tables~\ref{tab:baselines}--\ref{tab:navft}).
+\end{itemize}

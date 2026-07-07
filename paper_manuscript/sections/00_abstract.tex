@@ -1,0 +1,38 @@
+\begin{abstract}
+Vision-and-language navigation (VLN) agents are increasingly deployed
+\emph{persistently} to a single scene and a single user whose instruction
+\emph{style}---ornate, technical, or colloquial---is stable but differs from the
+canonical style the navigator was trained on, making instructions out-of-distribution
+and degrading success. Because the persistent-memory navigator (GR-DUET) stores
+scene geometry but has \emph{no persistent text-memory channel}, the right place to
+intervene is the input instruction, not the frozen navigator---a repair that keeps
+the policy frozen, composable, and free of catastrophic forgetting. But input repair
+is \emph{intrinsically risky}: applied unconditionally it turns successes into
+failures, and $73.5\%$ of the failures it introduces persist even under an LLM-oracle
+rewrite---so the contribution must be a \emph{certified decision} of when to repair,
+not merely a better rewriter. We present \textbf{CERTIN}, which wraps an
+interchangeable repairer (here a per-user flan-T5) in two distribution-free
+certificates for a frozen black-box policy: (i) a \emph{recoverability decomposition}
+that upper-bounds the achievable gain of \emph{any} input repair and lower-bounds the
+irreducible loss \emph{without any LLM} via real cross-persona witnesses; and (ii) a
+\emph{two-sided, high-probability net-benefit certificate}---harm $\le\alpha$
+\emph{and} net gain $\ge g^*$ simultaneously, with probability $1{-}\delta$ over the
+calibration draw. Because net benefit is non-monotone in the gate threshold, the
+monotone construction of conformal risk control does not apply; we instead use the
+existing Learn-Then-Test calibration with betting confidence bounds. On GSA-R2R,
+CERTIN certifies a positive net-benefit floor exactly for the style-OOD users
+(moira, sheldon) and correctly \emph{abstains} for already-canonical users; an
+empirical coverage check ($1000$ recalibrations) violates the guarantee in
+$\le3.7\%$ of draws, below $\delta{=}0.1$. The certificate stays valid across a
+\emph{different} navigator and benchmark (IR2R), a \emph{different} styling generator
+(Qwen, not the training generator), and a \emph{non-style} shift (ASR/typing noise
+repaired by a denoiser)---evidence that it wraps any input shift to a frozen policy.
+The underlying repairer is itself efficient (matching a $33{\times}$-larger LLM and
+beating navigator fine-tuning at $248$M params, \$0, offline, zero forgetting). A
+separate leave-one-user-out probe shows limited cross-user repair (+1.47 SR pooled)
+without target-user canonical labels, but gains are heterogeneous; a stricter
+no-canonical-GT stress test finds untrained zero-shot repairers net harmful, and
+CERTIN's outcome-only gate returns no positive certificate. Our primary scope is
+calibrated per-user adaptation under synthetic style personas, so we lead with
+certification, safety, and efficiency rather than raw SR-superiority.
+\end{abstract}

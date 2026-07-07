@@ -205,6 +205,16 @@ def write_jsonl(path: Path, rows: Iterable[Mapping[str, Any]]) -> int:
     return n
 
 
+def select_structured_features(rows: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:
+    """Top-level sklearn transformer helper, kept here for stable joblib load."""
+    return [row["features"] for row in rows]
+
+
+def select_tfidf_text(rows: Sequence[Mapping[str, Any]]) -> List[str]:
+    """Top-level sklearn transformer helper, kept here for stable joblib load."""
+    return [str(row.get("tfidf_text", "")) for row in rows]
+
+
 def guard_not_val_unseen(value: Optional[object], *, allow: bool, purpose: str) -> None:
     """Reject val_unseen use unless the caller explicitly opts in."""
     if allow or value is None:

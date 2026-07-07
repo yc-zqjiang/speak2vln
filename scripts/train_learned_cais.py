@@ -38,6 +38,8 @@ from learned_cais_features import (
     load_candidate_records,
     load_manifest,
     resolve_candidate_json,
+    select_structured_features,
+    select_tfidf_text,
     semantic_interface_name,
 )
 
@@ -46,14 +48,6 @@ VALID_LABELS = ["break", "fix", "neutral"]
 METRIC_KEYS = {
     "success": ("success", "SUCCESS", "sr", "SR"),
 }
-
-
-def select_structured_features(rows: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:
-    return [row["features"] for row in rows]
-
-
-def select_tfidf_text(rows: Sequence[Mapping[str, Any]]) -> List[str]:
-    return [str(row.get("tfidf_text", "")) for row in rows]
 
 
 def read_json(path: Path) -> Any:

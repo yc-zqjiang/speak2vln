@@ -330,6 +330,8 @@ def load_manifest(path: Optional[Path], *, allow_val_unseen: bool = False) -> Di
     obj = read_json(path)
     if not isinstance(obj, dict):
         raise SystemExit(f"manifest must be a JSON object: {path}")
+    guard_not_val_unseen(obj.get("source"), allow=allow_val_unseen, purpose="manifest source")
+    guard_not_val_unseen(obj.get("candidate_json"), allow=allow_val_unseen, purpose="manifest candidate portfolio")
     return obj
 
 

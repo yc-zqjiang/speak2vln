@@ -1,0 +1,10 @@
+\section{Conclusion}
+NavIE-v2 and CAIS study a simple but underexplored axis for embodied navigation:
+improving a frozen agent by changing only the test-time instruction interface.
+On full VLN-CE/R2R-CE \texttt{val\_unseen}, explicit route-order interfaces
+strongly improve NaVILA, lighter routing improves Uni-NaVid, and conservative
+routing avoids negative transfer on the official VLN-CE baseline. The result is
+not that one rewrite should replace benchmark instructions universally. The
+stronger claim is that frozen agents expose different language interfaces, and
+test-time adaptation should select the interface for the target agent rather
+than treating the original human instruction as the only valid input form.

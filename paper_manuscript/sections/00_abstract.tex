@@ -1,0 +1,20 @@
+\begin{abstract}
+Human route instructions are collected for people, but frozen embodied
+navigation agents do not necessarily consume those instructions through the same
+interface. We study \textbf{NavIE-v2}, a deterministic instruction-interface
+portfolio for frozen vision-language navigation and vision-language-action
+agents, and \textbf{CAIS}, a Counterfactual Agent-Interface Selector that routes
+each episode to a target-agent-specific interface before evaluation. The
+portfolio makes route order, clause sequence, and terminal intent explicit while
+leaving model weights, perception, training data, simulator, and action policy
+unchanged. On full VLN-CE/R2R-CE \texttt{val\_unseen} with 1839 paired episodes,
+NaVILA improves from $37.36$ to $43.83$ success rate under the strongest fixed
+interface and reaches $42.96$ with CAIS. Uni-NaVid improves from $50.52$ to
+$51.17$ with CAIS. The official recurrent VLN-CE baseline exposes the boundary:
+an aggressive route-order interface drops success from $30.13$ to $28.44$,
+whereas CAIS preserves the original-interface performance at $30.07$. These
+results show that the same semantic-preserving instruction transformation can
+help one frozen agent, hurt another, and be neutral for a third. The useful
+object is therefore not a universal rewrite, but an agent-conditioned instruction
+interface.
+\end{abstract}

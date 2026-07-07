@@ -1,0 +1,319 @@
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+
+\paragraph{Benchmarks.} We evaluate on two persistent-deployment VLN benchmarks.
+\textbf{GSA-R2R}~\cite{gsavln} (User split) places a navigator in a scene used by a
+fixed user whose instruction \emph{style} is stable; we use all five personas
+(\texttt{child}, \texttt{keith}, \texttt{moira}, \texttt{sheldon}, \texttt{rachel};
+\texttt{moira}=ornate, \texttt{sheldon}=technical, \texttt{rachel}=already-canonical) in
+\emph{both} the Residential and Non-residential regions ($n{=}600$ episodes/user, held-out
+ids 601--1200, 3 seeds). \textbf{IR2R}~\cite{krantz2023ivln} is the iterative,
+tour-level setting (33 tours / 2349 episodes, val\_unseen) with persistent per-tour graph
+memory, where we additionally report tour-level success (t-SR).
+
+\paragraph{Navigator.} SCFE adds \emph{zero navigator gradient}: the navigator is frozen and
+identical across all arms; the only variable is the instruction text. For GSA-R2R we use the
+\textbf{officially released GR-DUET}~\cite{gsavln} fine-tuned weights (citable baseline). For
+IR2R no official weights are released, so we use \textbf{our GR-DUET reproduction}
+(CLIP-ViT-B/16~\cite{radford2021clip} features), which reaches val\_unseen SR $80.1$; we
+report the published GR-DUET SR $73$ alongside and attribute the gap to stronger
+features/augmentation. All SCFE results are \emph{within-navigator paired deltas}, valid
+regardless of absolute baseline strength. The rewriter is a lightweight
+flan-T5-base~\cite{chung2022flant5}; instructions are re-encoded with
+BERT~\cite{devlin2019bert} and all visual features are CLIP-B/16. Note GR-DUET \emph{does}
+have a BERT instruction encoder; what it lacks is a \emph{persistent text-memory} channel---its
+cross-episode graph memory stores geometry/visual nodes, not text---so style is structurally
+non-redundant with its memory and the right place to intervene is the input text.
+
+\paragraph{Metrics.} We report SR, SPL, nDTW (and t-SR for IR2R). The headline quantity is
+$\Delta\mathrm{SR}=\mathrm{SR}(\text{rewrite})-\mathrm{SR}(\text{raw})$, a paired delta on
+identical episode ids; paired significance uses the McNemar test. Style is synthetic
+(personas for GSA-R2R, LLM role-play for IR2R) and passed a navigation-token
+\textbf{faithfulness audit} ($0$ real route errors), so the measured headroom reflects style,
+not corrupted routes.
+
+\subsection{Gate chain}
+We validate headroom before training. \textbf{Gate-0} (clean full set, no rewriting) confirms a
+style-driven success spread across users of $5.13$ SR (Residential) and $3.10$ SR
+(Non-residential), with the style-OOD personas \texttt{moira}/\texttt{sheldon} at the bottom.
+\textbf{Gate-1} confirms the headroom is \emph{recoverable}: an LLM-oracle rewrite on the
+official model recovers \texttt{moira} $+11.97$ and \texttt{sheldon} $+6.65$ SR. Only then do we
+train the per-user rewriter (main results), followed by multi-seed sweeps, the OOD gate, and the
+cross-benchmark transfer; every step carries a significance test.
+
+\subsection{Main results: GSA-R2R}
+
+\autoref{tab:gsa_res} reports the Residential main table. SCFE recovers large SR on the
+style-OOD users (\texttt{moira} $+7.83$, $p{=}9\mathrm{e}{-}6$; \texttt{sheldon} $+5.28$,
+$p{=}0.013$) and is essentially flat on canonical users, giving pooled $+3.23$ SR. Two
+properties matter. First, SCFE \textbf{statistically matches the LLM-oracle/clean baseline
+(parity)}: pooled it attains $92\%$ of the oracle ($+3.23$ vs.\ $+3.50$) and on \texttt{moira}
+it is indistinguishable from oracle ($+7.83$ vs.\ $+7.17$); we report parity with a far cheaper
+front-end rather than leading with any single-split ratio. Second, the gain is
+\textbf{monotone in how style-OOD the user is in Residential}---largest for the ornate/technical
+personas, near-zero for the already-canonical \texttt{rachel}---a mechanism signature rather
+than a blanket effect (this ordering relaxes in Non-residential, below). Because \texttt{rachel}
+is already $+0.06$, the label-free OOD gate is optional here and leaves every number unchanged.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+Method & moira & sheldon & keith & child & rachel & mean \\
+\midrule
+No-rewrite (SR) & 51.67 & 54.50 & 58.83 & 58.67 & 61.17 & --- \\
+\midrule
+SCFE ($\Delta$SR)        & \textbf{+7.83}$^{\ast}$ & \textbf{+5.28}$^{\ast}$ & +1.39 & +1.61 & +0.06 & \textbf{+3.23} \\
+SCFE+gate ($\Delta$SR)   & +7.83 & +5.28 & +1.39 & +1.61 & +0.06 & +3.23 \\
+LLM-oracle ($\Delta$SR)  & +7.17 & +6.33 & +1.67 & +1.33 & +1.00 & +3.50 \\
+\bottomrule
+\end{tabular}
+\caption{GSA-R2R \textbf{Residential} (official frozen GR-DUET, $n{=}600$/user, 3 seeds).
+$\Delta$SR is the paired delta over the No-rewrite row. SCFE matches the LLM-oracle to parity
+and is monotone in user style-OOD-ness. $^{\ast}$McNemar $p{<}0.05$ (moira $9\mathrm{e}{-}6$,
+sheldon $0.013$). Per-seed std: moira $0.14$, sheldon $0.55$, keith $0.28$, child $0.34$,
+rachel $0.21$.}
+\label{tab:gsa_res}
+\end{table}
+
+\autoref{tab:gsa_nonres} shows the second region. SCFE holds in Non-residential as well
+(\texttt{moira} $+7.61$, $p{=}2\mathrm{e}{-}5$; \texttt{keith} $+3.44$, $p{=}0.012$). The
+style-OOD ordering relaxes here (\texttt{keith} $+3.44 > \texttt{sheldon}\ +2.50$), so we claim
+monotonicity only in Residential. The OOD gate is \textbf{useful} in this region: it repairs the
+only regression (\texttt{rachel} $-1.72\to0.00$ by skipping the already-canonical user), lifting
+pooled $+2.40\to+2.74$. SCFE thus holds in \emph{both} regions.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+Method & moira & sheldon & keith & child & rachel & mean \\
+\midrule
+No-rewrite (SR) & 63.83 & 66.50 & 68.83 & 71.17 & 72.50 & --- \\
+\midrule
+SCFE ($\Delta$SR)      & \textbf{+7.61}$^{\ast}$ & +2.50 & \textbf{+3.44}$^{\ast}$ & +0.17 & $-1.72$ & +2.40 \\
+SCFE+gate ($\Delta$SR) & +7.61 & +2.50 & +3.44 & +0.17 & \textbf{0.00} & \textbf{+2.74} \\
+\bottomrule
+\end{tabular}
+\caption{GSA-R2R \textbf{Non-residential} (same setup). The label-free OOD gate is useful here,
+repairing the canonical-user regression (rachel $-1.72\to0$). $^{\ast}$McNemar $p{<}0.05$
+(moira $2\mathrm{e}{-}5$, keith $0.012$).}
+\label{tab:gsa_nonres}
+\end{table}
+
+\subsection{Cross-benchmark zero-shot transfer: IR2R}
+
+The cleanest navigator/benchmark-agnostic evidence is transferring the \emph{GSA-R2R-trained}
+\texttt{moira} rewriter \textbf{zero-shot} to IR2R---a different benchmark, scenes, navigator,
+and the iterative persistent-memory setting---with no IR2R training data.
+\autoref{tab:ir2r} reports three arms differing only in instruction text. Styling the clean IR2R
+instructions costs $-6.51$ SR ($p{=}1.5\mathrm{e}{-}14$), confirming real, large headroom; SCFE
+then recovers $+6.85$ SR ($p{=}1.3\mathrm{e}{-}15$), reaching \textbf{full statistical parity}
+with the clean standard arm (scfe$-$standard $=+0.34$, n.s.). The tour-level t-SR shows the same
+pattern ($-5.95\to+6.55\to+0.60$), so recovery holds under persistent memory. A
+per-user front-end trained on one benchmark thus fully recovers style-induced loss on another,
+demonstrating SCFE is a portable module, not a single-benchmark artifact.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lcccc}
+\toprule
+Arm & SR & SPL & nDTW & t-SR \\
+\midrule
+standard (reference) & 79.74 & 75.48 & 80.69 & 74.25 \\
+styled (style-OOD)   & 73.22 & 68.14 & 75.40 & 68.30 \\
+\textbf{scfe} (recovered) & \textbf{80.08} & 75.24 & 80.48 & \textbf{74.85} \\
+\bottomrule
+\end{tabular}
+\caption{IR2R val\_unseen (frozen GR-DUET reproduction, $2349$ ep / $33$ tours, iterative
+persistent memory). The GSA-R2R-trained moira rewriter transfers \textbf{zero-shot}.
+$\Delta$SR: styled$-$standard $-6.51$ ($p{=}1.5\mathrm{e}{-}14$); scfe$-$styled $+6.85$
+($p{=}1.3\mathrm{e}{-}15$); scfe$-$standard $+0.34$ (n.s., $p{=}0.61$): full parity. We do
+\emph{not} claim scfe${>}$standard.}
+\label{tab:ir2r}
+\end{table}
+
+\subsection{Cross-generator transfer: recovery is not self-inversion}
+\label{sec:crossgen}
+
+The transfer in \autoref{tab:ir2r} restyles IR2R with the same LLM family used to build the
+training target, leaving open the objection that SCFE merely inverts its own generator. We
+break this loop. We re-style IR2R val\_unseen into the \texttt{moira} persona with a
+\emph{different} model family---\textbf{Qwen2.5-VL-7B}~\cite{qwen25vl}, anchored only by the
+benchmark-provided exemplars and never by our training rewrites---then apply the
+\textbf{frozen} GSA-R2R-trained \texttt{moira} rewriter zero-shot. \autoref{tab:crossgen} shows
+the Qwen styling costs $-3.11$ SR ($p{=}7\mathrm{e}{-}5$) and the frozen rewriter recovers
+$+2.38$ ($p{=}1.6\mathrm{e}{-}3$, $77\%$ of the loss), landing at parity with the clean standard
+(scfe$-$standard $-0.72$, $p{=}0.29$, n.s.). Crucially, the train-time (Claude) and test-time
+(Qwen) stylings share only word-Jaccard $0.41$, with $94.8\%$ of sentences at $\le0.6$ and
+$22.8\%$ of Qwen tokens \emph{never seen at training}: the rewriter recovers a surface it never
+trained on, so recovery is \emph{not} inverting its own transform.\footnote{Qwen's styling is
+milder than Claude's ($-3.11$ vs.\ $-6.51$ SR). A more aggressively ornate setting raised
+headroom to $-9.88$ SR, but a faithfulness audit found $37.4\%$ direction-token substitutions
+(e.g.\ \emph{left}$\to$``portward'', \emph{turn around}$\to$``rotate'') that corrupt the route
+rather than the style. We therefore report the faithful, milder setting; controlling the
+style-vs-corruption confound is a rigor point, not a weakness.}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lcc}
+\toprule
+Arm (IR2R, frozen reproduction) & SR & $\Delta$SR vs.\ standard \\
+\midrule
+standard (reference)        & 79.74 & --- \\
+styled-Qwen (style-OOD)     & 76.63 & $-3.11$ ($p{=}7\mathrm{e}{-}5$) \\
+\textbf{scfe-Qwen} (recovered) & \textbf{79.01} & $-0.72$ (n.s., $p{=}0.29$) \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Cross-generator} transfer. IR2R restyled by Qwen2.5-VL-7B (a different model
+family) and recovered by the frozen GSA-R2R-trained moira rewriter. Recovery
+scfe$-$styled $=+2.38$ ($p{=}1.6\mathrm{e}{-}3$, $77\%$); scfe$-$standard $=-0.72$ (parity).
+Invertibility: Claude-vs-Qwen styling word-Jaccard $0.41$, $94.8\%$ of sentences $\le0.6$,
+$22.8\%$ novel tokens---the recovered surface was never seen in training.}
+\label{tab:crossgen}
+\end{table}
+
+\subsection{Per-user training is necessary: the untrained floor}
+\label{sec:floor}
+
+Is the gain just re-tokenization or generic prompting? We run the \emph{same architecture,
+untrained} on the official frozen GR-DUET (held-out 601--1200, $n{=}600$ paired). A style-preserving
+\textbf{paraphrase} (untrained flan-T5-base) yields \texttt{moira} $+0.67$ / \texttt{sheldon}
+$+0.33$, and a \textbf{generic zero-shot canonicalize} (the SCFE prompt, untrained) yields
+$+0.67$ / $-0.33$---all n.s. The identical model, untrained, recovers essentially zero, versus
+SCFE $+7.83$ / $+5.28$. Per-user training, not the architecture or prompt, is what supplies the
+effect (these floors are the first rows of \autoref{tab:baselines}).
+
+\subsection{Head-to-head vs.\ on-robot LLMs and operational cost}
+\label{sec:baselines}
+
+\autoref{tab:baselines} places every rewriter in one harness (same frozen navigator, same ids,
+paired McNemar). The same-architecture untrained baselines fail; a flan-T5-base \emph{few-shot}
+with six of the user's own pairs actively \textbf{hurts} ($-13.67$, $p{=}6\mathrm{e}{-}9$:
+the small model cannot in-context-learn). The only arm approaching SCFE is a
+\textbf{$33\times$-larger} Qwen2.5-VL-7B: zero-shot is n.s., and few-shot \emph{ties} SCFE on
+the most-OOD user (\texttt{moira} $+7.00$ vs.\ $+7.83$) but trails badly on \texttt{sheldon}
+($+1.83$ vs.\ $+5.28$). We are explicit that SR-superiority over a large LLM is \emph{not}
+absolute---a 7B model few-shot can match SCFE on \texttt{moira}---so the case rests on
+\texttt{sheldon}, no forgetting, and operational efficiency, not on beating all LLMs on SR.
+
+\autoref{tab:ops} makes the efficiency concrete. SCFE runs at $247.6$M params / $1.08$ GB VRAM
+(deployable on edge), versus Qwen-VL's $8292$M / $16.7$ GB ($33\times$ params, $15\times$ VRAM);
+p50 latency is comparable ($460$ vs.\ $433$ ms), so footprint and cost---not raw latency---are
+the decisive operational axes. A cloud LLM-oracle costs an estimated \$0.31 (Haiku) to \$1.56
+(Opus) per $1$k instructions and sends every instruction off-device; SCFE is \$0, offline, and
+private.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+Rewriter & moira $\Delta$SR & sheldon $\Delta$SR \\
+\midrule
+paraphrase (untrained, 248M)        & +0.67 & +0.33 \\
+generic zero-shot (untrained, 248M) & +0.67 & $-0.33$ \\
+flan-T5 few-shot (untrained, 248M)  & $-13.67^{\ast}$ & $-2.33$ \\
+Qwen2.5-VL-7B zero-shot             & +1.17 & +1.83 \\
+Qwen2.5-VL-7B few-shot              & +7.00$^{\ast}$ & +1.83 \\
+\textbf{SCFE (per-user, 248M)}      & \textbf{+7.83}$^{\ast}$ & \textbf{+5.28}$^{\ast}$ \\
+\bottomrule
+\end{tabular}
+\caption{Head-to-head $\Delta$SR (official frozen GR-DUET, held-out 601--1200, $n{=}600$ paired).
+The same architecture untrained recovers $\approx0$ (few-shot hurts); the only arm approaching
+SCFE is a $33\times$-larger LLM that ties on moira but trails on sheldon. $^{\ast}$McNemar
+$p{<}0.05$ (flan-T5 few-shot moira $6\mathrm{e}{-}9$; Qwen few-shot moira $3\mathrm{e}{-}5$;
+SCFE moira $9\mathrm{e}{-}6$, sheldon $0.013$).}
+\label{tab:baselines}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccccc}
+\toprule
+Method & Params & VRAM & p50 & \$/1k & Offline & Edge \\
+       & (M)    & (GB) & (ms)& & & \\
+\midrule
+\textbf{SCFE} (flan-T5) & \textbf{247.6} & \textbf{1.08} & 460 & \textbf{\$0} & \checkmark & \checkmark \\
+Qwen-VL-7B (local)      & 8292 & 16.7 & 433 & \$0 & \checkmark & $\times$ \\
+Cloud LLM-oracle        & ---  & ---  & ---  & \$0.31--1.56 & $\times$ & $\times$ \\
+\bottomrule
+\end{tabular}
+\caption{Operational comparison. SCFE matches/beats a $33\times$-larger LLM at $1/33$ the params,
+$1/15$ the VRAM, edge-deployable, at \$0 marginal cost, offline and private. Cloud-oracle \$/1k
+is a token-count estimate at Haiku/Sonnet/Opus pricing (\$0.31 / \$0.94 / \$1.56 per $1$k
+instructions); it also sends every instruction off-device.}
+\label{tab:ops}
+\end{table}
+
+\subsection{Navigator fine-tuning forgets; input-space wins}
+\label{sec:navft}
+
+The natural competitor is to fine-tune the navigator instead of the input. We warm-start the
+official checkpoint and fine-tune on \texttt{moira} styled paths 1--600 ($1000$ iters,
+${\sim}91$ min, \texttt{--fix\_pano\_embedding}), then evaluate the FT navigator on held-out
+styled instructions. \autoref{tab:navft} shows nav-FT helps the trained user ($+4.67$,
+$p{=}0.017$) but \emph{forgets} on another user (\texttt{rachel} $-2.67$). SCFE does better on
+the trained user ($+7.83$) with \emph{zero} forgetting (\texttt{rachel} $+0.06$), at minutes
+rather than $91$ min plus a $2$ GB checkpoint \emph{per user}, and it composes with the
+unmodified frozen checkpoint. ``Intervene on the input, not the navigator'' is thus an empirical
+result, not an assertion.\footnote{$1000$ iters is a modest fine-tune; longer FT trades more
+moira gain for heavier rachel forgetting. A clean-R2R catastrophic-forgetting evaluation is
+deferred to the full study.}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Method & moira (trained) & rachel (forget) & Cost/user & Composes \\
+\midrule
+nav-FT          & +4.67$^{\ast}$ & $-2.67$ & 91 min + 2\,GB & $\times$ \\
+\textbf{SCFE}   & \textbf{+7.83}$^{\ast}$ & \textbf{+0.06} & minutes + 248M & \checkmark \\
+\bottomrule
+\end{tabular}
+\caption{Fine-tuning the navigator vs.\ canonicalizing the input ($\Delta$SR, frozen vs.\ FT
+navigator, held-out). nav-FT helps the trained user but forgets on rachel; SCFE wins on the
+trained user, has zero forgetting, costs minutes, and reuses the frozen checkpoint.
+$^{\ast}$McNemar $p{<}0.05$ (nav-FT $0.017$, SCFE $9\mathrm{e}{-}6$).}
+\label{tab:navft}
+\end{table}
+
+\subsection{Ablations and analysis}
+
+\paragraph{Per-user data suffices (MODE).} Training each rewriter on only that user's own $600$
+style pairs (MODE=self) yields pooled $+4.00$ SR, \emph{exceeding} pooling all users'
+data (MODE=all, $+3.23$; self${\ge}$all on $5/5$ users). No multi-user corpus is needed---mixing
+other styles dilutes the signal. We note this comparison is not power-matched: MODE=self is a
+single seed whereas MODE=all is a 3-seed mean.
+
+\paragraph{OOD gate signal.} The gate uses the rewriter's own edit magnitude as a label-free OOD
+score, which orders users correctly
+($\texttt{rachel}\,0.100<\texttt{keith}\,0.104<\texttt{child}\,0.213<\texttt{moira}\,0.242<\texttt{sheldon}\,0.245$).
+It is optional in Residential and repairs the canonical-user regression in Non-residential.
+
+\paragraph{Faithfulness diagnosed, not built.} We probed a navigation-faithfulness loss but did
+not adopt it: the audited failures are navigator synonym-brittleness, not rewriter route errors,
+so there is no headroom to recover there.
+
+\paragraph{DUET-style robustness (honest footnote).} As a robustness check we also ran a
+memory-ablated DUET-style proxy (GR-DUET weights with persistent memory off). Here SCFE is
+\emph{mixed and weak}: pooled $+1.54$ SR, with \texttt{sheldon} $+6.78$ significant but
+\texttt{moira} failing. We state this plainly---evaluating memory-trained weights without memory
+is a noisy proxy, so it is a footnote only. The clean navigator/benchmark-agnostic evidence is
+the IR2R cross-benchmark and cross-generator transfers (\autoref{tab:ir2r},
+\autoref{tab:crossgen}), not DUET-style.

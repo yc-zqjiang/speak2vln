@@ -1,0 +1,21 @@
+\begin{abstract}
+Vision-and-language navigation (VLN) agents are increasingly deployed
+\emph{persistently} to a single scene and a single user whose instruction
+\emph{style}---ornate, technical, or colloquial---is stable but differs from the
+canonical R2R style the navigator was trained on. This stylistic shift makes
+user instructions out-of-distribution (OOD) and degrades success.
+We observe that the persistent-memory navigator (GR-DUET) stores scene geometry
+and a visual graph but has \emph{no text channel}, so user style is structurally
+orthogonal to its memory: the right place to intervene is the input instruction,
+not the frozen navigator. We propose \textbf{SCFE}, a \emph{Style-Canonicalizing
+Front-End}: a lightweight flan-T5-base rewriter that canonicalizes a styled
+instruction back in-distribution before a \emph{frozen} navigator, with
+\emph{zero navigator gradient}, \emph{per-user} adaptation, and a \emph{label-free}
+OOD gate that leaves already-canonical users untouched.
+On GSA-R2R, SCFE recovers success on style-OOD users in both regions
+(Residential moira $+7.83$, sheldon $+5.28$), reaching the LLM-oracle ceiling,
+with gains monotone in how OOD the user is. It transfers zero-shot across
+benchmarks, fully recovering style-induced loss on IR2R ($+6.85$ SR,
+$p<10^{-14}$), and a user's own data suffices for training.
+Our scope is per-user adaptation under synthetic style personas.
+\end{abstract}

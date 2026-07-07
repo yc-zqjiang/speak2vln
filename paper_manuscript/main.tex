@@ -1,0 +1,51 @@
+% ============================================================================
+% NavIE-v2 — AAAI submission main file.
+% Build:  pdflatex main && bibtex main && pdflatex main && pdflatex main
+% NOTE: requires the AAAI-25 author-kit style files (aaai25.sty, aaai25.bst).
+%       Download from the AAAI author kit and place alongside this file.
+%       To preview without them, temporarily switch to \documentclass{article}.
+% ============================================================================
+\documentclass[letterpaper]{article}
+\usepackage{aaai25}        % AAAI author kit (drop in aaai25.sty / aaai25.bst)
+\usepackage{times}
+\usepackage{helvet}
+\usepackage{courier}
+\usepackage[hyphens]{url}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{newfloat}
+\usepackage{caption}
+\usepackage{natbib}
+\frenchspacing
+\setlength{\pdfpagewidth}{8.5in}
+\setlength{\pdfpageheight}{11in}
+
+\ifdefined\pdfinfo
+\pdfinfo{
+/TemplateVersion (2025.1)
+}
+\fi
+
+\title{Counterfactual Instruction-Interface Selection for Frozen Navigation Agents}
+\author{Anonymous Submission}
+\affiliations{Paper under double-blind review}
+
+\begin{document}
+\maketitle
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_discussion}
+\input{sections/06_conclusion}
+
+\bibliography{references}
+
+\end{document}

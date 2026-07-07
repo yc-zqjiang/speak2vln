@@ -1,0 +1,79 @@
+\section{Introduction}
+\label{sec:intro}
+
+Vision-and-language navigation (VLN) benchmarks such as Room-to-Room
+(R2R)~\cite{anderson2018r2r} and VLN-CE/R2R-CE~\cite{krantz2020vlnce}
+provide human-written route instructions. These instructions are treated as the
+ground-truth language interface for navigation agents: a model is trained or
+evaluated on the original text, and any modified instruction is usually viewed
+as a robustness perturbation. This paper asks a different question: are the
+\emph{original human instructions} always the best input interface for a frozen
+embodied agent?
+
+The question matters because modern embodied navigation systems increasingly
+include large language or vision-language-action (VLA) components, such as
+NaVILA~\cite{navila2025} and Uni-NaVid~\cite{zhang2024uni}. These models can be
+sensitive to prompt form, route ordering cues, and explicit termination intent.
+Human route instructions often omit cues that are obvious to a person but useful
+to an agent: whether to follow clauses in strict route order, where a subgoal
+boundary lies, and whether the final behavior should be to stop. If the agent is
+frozen, these interface mismatches cannot be repaired by training. They can,
+however, be repaired at the instruction side.
+
+We introduce \textbf{NavIE-v2}, a lightweight Navigation-aware Instruction
+Enhancement method, and \textbf{CAIS}, a Counterfactual Agent-Interface Selector.
+NavIE-v2 is deterministic and offline. Given the original dataset instruction,
+it constructs a semantic-preserving interface portfolio: the original
+instruction, a terminal-intent interface, a clause-sequenced interface, a
+route-order interface, and a combined route-order/terminal-intent interface. A
+faithfulness audit rejects candidates that drop protected direction, landmark,
+or ordinal tokens, add new protected navigation content, over-expand the
+instruction, or duplicate the original. CAIS then routes each episode to an
+interface according to a target-agent policy fixed before the full evaluation,
+instead of applying the same rewrite to every agent.
+
+This framing differs from style robustness. In prior work, the baseline is often
+a styled or otherwise perturbed instruction, and success is measured by
+recovering the original style. In NavIE-v2 the baseline is the official dataset
+instruction itself. A positive result therefore says that the official human
+instruction is not always the optimal test-time interface for the frozen agent.
+
+Our full VLN-CE/R2R-CE \texttt{val\_unseen} evaluation uses 1839 paired episodes
+for every reported agent. NaVILA has a strong preference for explicit
+route-order interfaces: success improves from $0.3736$ under the original
+instruction to $0.4383$ under the strongest fixed interface, with simultaneous
+gains in SPL, nDTW, and oracle success. CAIS recovers most of this gain
+($0.4296$ SR) while selecting interfaces per episode. Uni-NaVid shows a
+different preference: CAIS improves from $0.5052$ to $0.5117$ by favoring
+lighter clause sequencing. The official recurrent VLN-CE baseline is harmed by
+the route-order interface ($0.3013$ to $0.2844$) and is preserved by CAIS
+($0.3007$). These results turn the original single-agent observation into a
+cross-agent interface-selection result.
+
+We are careful not to overclaim. Classic R2R/GR-DUET experiments show that heavy
+step-format rewrites can reduce success, even while the candidate pool has
+oracle headroom. This is not a contradiction; it is the point. Instruction-side
+adaptation should be designed for the target agent interface. A BERT-style
+discrete VLN encoder and a VLA/LLM-based navigation agent need not prefer the
+same text interface.
+
+\noindent\textbf{Contributions.}
+\begin{itemize}
+    \item We formulate original-instruction \textbf{test-time instruction
+    enhancement} for frozen embodied navigation agents: improve the agent by
+    changing only the instruction interface, not the model, training data,
+    perception, or action policy.
+    \item We propose \textbf{NavIE-v2}, a deterministic, faithfulness-filtered
+    interface portfolio that exposes route order, subgoal sequence, and stopping
+    intent without changing the navigation policy.
+    \item We introduce \textbf{CAIS}, a target-agent interface selector that
+    chooses among semantic-preserving interfaces without using reported
+    \texttt{val\_unseen} success labels for tuning.
+    \item We show a strong full-set NaVILA result on VLN-CE/R2R-CE
+    \texttt{val\_unseen}: the best fixed interface gives $+6.47$ SR, $+5.76$
+    SPL, $+2.48$ nDTW, and $+7.23$ oracle success, while CAIS retains $+5.60$
+    SR.
+    \item We report cross-agent evidence on Uni-NaVid and the official VLN-CE
+    baseline showing that instruction enhancement is not universal prompt
+    decoration; it must be agent-conditioned.
+\end{itemize}

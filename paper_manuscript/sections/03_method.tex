@@ -1,0 +1,64 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Problem}
+Let $x$ be the original human route instruction from a VLN dataset, and let
+$\pi$ be a frozen navigation agent. Standard evaluation runs $\pi(x)$ with no
+text modification. NavIE-v2 instead constructs an interface portfolio
+$\mathcal{H}(x)=\{h_0(x),\ldots,h_K(x)\}$ and evaluates the same frozen policy
+$\pi(h(x))$ for one selected interface $h$. The model weights, visual input,
+simulator, action space, and route are unchanged. The headline metric is the
+paired change in success rate,
+\[
+\Delta \mathrm{SR}
+  = \mathrm{SR}(\pi(h(x))) - \mathrm{SR}(\pi(x)),
+\]
+computed on identical episode ids, with McNemar tests for paired success.
+
+\subsection{Semantic Interface Portfolio}
+NavIE-v2 generates a small deterministic candidate pool. The portfolio used in
+this paper contains:
+\begin{itemize}
+    \item \textbf{Original interface}: deterministic whitespace normalization of
+    the benchmark instruction;
+    \item \textbf{Terminal-intent interface}: add a final stop-at-destination cue
+    only when the source lacks stop/wait/stand language;
+    \item \textbf{Clause-sequenced interface}: preserve source words while adding
+    lightweight ``Then'' separators between route clauses;
+    \item \textbf{Route-order interface}: add an explicit instruction to follow
+    the route in order;
+    \item \textbf{Route-order plus terminal-intent interface}: combine
+    route-order, clause sequencing, and the conditional terminal cue.
+\end{itemize}
+The names above are semantic interface roles; the released artifacts use stable
+internal identifiers only for auditability.
+
+\subsection{Counterfactual Agent-Interface Selection}
+CAIS chooses an interface with a deterministic policy
+$s_\pi(x) \in \mathcal{H}(x)$ for a target frozen agent $\pi$. The selector is
+not trained on the reported \texttt{val\_unseen} success labels. For each target
+agent, the selected text map is serialized before full evaluation and treated as
+an audit artifact. The three evaluated policies encode different interface
+priors: NaVILA favors explicit route order, Uni-NaVid favors lighter clause
+sequencing, and the official recurrent VLN-CE baseline is conservative, mostly
+keeping the original instruction and adding only terminal intent when needed.
+
+\subsection{Faithfulness Audit}
+The generator is conservative. It extracts protected direction words, ordinal
+words, and common landmarks from the source and candidate. A candidate is
+rejected if it drops protected source content, adds protected direction or
+landmark words not present in the source, has low source-content overlap, is too
+short or too long, or duplicates an earlier candidate. Rejected candidates fall
+back to the original instruction. On full VLN-CE/R2R-CE \texttt{val\_unseen},
+the route-order plus terminal-intent interface changes 1682 of 1839
+instructions; the remaining 157 are fallbacks.
+
+\subsection{Data-Source Guard}
+All reported NavIE-v2 results are generated from original benchmark
+instructions. For VLN-CE/R2R-CE, the source is the official
+\texttt{instruction\_text}; for R2R and IR2R, the source is the corresponding
+official annotation text. A checker verifies that the clean text map is exactly
+the official original text and that the original-interface artifact is only
+whitespace-normalized. This guard is part of the experimental protocol: no
+reported result is allowed to use perturbed, persona-written, or otherwise
+style-shifted instructions.

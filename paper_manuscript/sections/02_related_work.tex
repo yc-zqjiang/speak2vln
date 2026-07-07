@@ -1,0 +1,40 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Vision-and-language navigation.}
+VLN asks an embodied agent to follow language instructions through
+photorealistic environments. R2R~\cite{anderson2018r2r} established the standard
+discrete navigation setting on Matterport3D~\cite{chang2017matterport3d}, and
+VLN-CE/R2R-CE~\cite{krantz2020vlnce} moved the task into continuous control.
+Modeling progress includes speaker-follower data augmentation~\cite{fried2018speaker},
+environment dropout~\cite{tan2019envdrop}, pretrained multimodal
+encoders~\cite{hao2020prevalent,hong2021vlnbert,chen2021hamt}, and graph-based
+navigation policies such as DUET~\cite{chen2022duet}. NavIE-v2 is orthogonal to
+these methods: the navigator is frozen, and the only intervention is the
+instruction text consumed at test time.
+
+\paragraph{VLA navigation agents.}
+Recent VLA navigation systems use stronger language-conditioned action
+interfaces. NaVILA~\cite{navila2025} combines a VLA model with navigation and
+locomotion skills, while Uni-NaVid~\cite{zhang2024uni} unifies multiple embodied
+navigation tasks through a video-based VLA model. These agents can be more
+prompt-sensitive than classic VLN encoders. NavIE-v2 targets this regime by
+making route order and stopping intent explicit without changing the frozen
+agent.
+
+\paragraph{Instruction rewriting and robustness.}
+Language rewriting has been used for paraphrasing, style transfer, and robustness
+analysis~\cite{jin2022styletransfer}. A common setup perturbs an original
+instruction into an out-of-distribution style and then tries to recover the
+original behavior. NavIE-v2 studies a stricter and different setting: the input
+is the official original dataset instruction, and the goal is to improve over it
+directly. This turns instruction rewriting from robustness repair into
+instruction-interface adaptation.
+
+\paragraph{Prompting versus agent-aware interfaces.}
+Generic prompt prefixes can change behavior in language-conditioned systems, but
+they do not by themselves establish a navigation method. Our evidence motivates
+a more specific view: rewrites should be matched to the agent interface. The
+same style of heavy step decomposition that can help one agent may hurt a
+BERT-style VLN encoder. We therefore evaluate both positive VLA results and
+negative/boundary classic VLN results.

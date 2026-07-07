@@ -1,0 +1,45 @@
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\paragraph{Why the result is stronger than style recovery.}
+In style robustness, the baseline is a perturbed input. Improving over it can be
+framed as recovery. NavIE-v2 improves over the original dataset instruction
+itself for some frozen agents, so the result points to a different phenomenon:
+human-written benchmark instructions are not necessarily the best frozen-agent
+interface.
+
+\paragraph{Prompt engineering risk.}
+A fixed-interface result can be criticized as one successful prompt. The full
+cross-agent ablations reduce that risk: the same semantic transformation that
+helps NaVILA hurts the official recurrent VLN-CE baseline, while Uni-NaVid
+prefers a lighter interface. The evidence therefore supports an
+agent-interface claim rather than a universal prompt-engineering claim.
+
+\paragraph{Agent-aware, not universal.}
+The R2R/GR-DUET boundary result is central. A rewrite that helps a VLA-style
+agent can hurt a classic BERT-style VLN encoder. We therefore avoid claiming a
+universal instruction normalizer. The right claim is that instruction-side
+test-time adaptation is useful when the interface is designed for the target
+agent.
+
+\paragraph{Faithfulness.}
+NavIE-v2 is deterministic and conservative, but it is not a proof of semantic
+equivalence. The audit protects common directions, landmarks, ordinals, length
+ratio, and content overlap. Before submission, a human audit of a random sample
+of rewrites and examples of fixed/broken episodes should be included.
+
+\paragraph{Generality.}
+The selector evidence is mixed in the useful sense. CAIS improves NaVILA and
+Uni-NaVid relative to their original interfaces, but it does not beat the
+official VLN-CE original-interface baseline; it preserves it within one success
+episode while avoiding the large route-order drop. This narrows the claim:
+NavIE-v2 is not a universal VLA prompt, and agents with different
+language-action interfaces can prefer different route text.
+
+\paragraph{Selection.}
+CAIS is deliberately simple: it is a deterministic, auditable routing policy
+over a small semantic portfolio. It is not an oracle and does not always match
+the best fixed interface. The next step is to replace the hand-specified
+agent-interface prior with a learned counterfactual risk model that predicts
+when an interface will fix an episode and when it will distract the target
+agent, while preserving the same no-\texttt{val\_unseen}-tuning protocol.

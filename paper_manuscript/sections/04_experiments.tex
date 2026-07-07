@@ -1,0 +1,163 @@
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+We evaluate on original dataset instructions, not styled instructions. For
+VLN-CE/R2R-CE, all NavIE-v2 variants are regenerated from the official
+\texttt{val\_unseen} \texttt{instruction\_text}. For classic R2R/GR-DUET, the
+source is the official R2R \texttt{val\_unseen} annotation. For IR2R, the source
+is the original IR2R instruction list. We report SR, SPL, nDTW, distance to goal
+(D2G), and oracle success (OSR) when available.
+
+\paragraph{Validity checks.}
+Bridge-style results are reported only when both the total record count and the
+unique episode count are 1839. Official VLN-CE results are reported only when
+the result JSON contains 1839 per-episode records. Earlier Uni-NaVid bridge runs
+with duplicated or missing episode identifiers are excluded; the Uni-NaVid rows
+below use the fixed-chunk results and the selector-specific output.
+
+\subsection{Data-Source Verification}
+\label{sec:data_source}
+The original-instruction guard passes on the full VLN-CE/R2R-CE data:
+\texttt{experiments/navie\_vlnce/val\_unseen\_clean\_text.json} matches official
+\texttt{instruction\_text} exactly for all 1839 episodes, and the
+original-interface artifact differs only by deterministic whitespace
+normalization. The same check passes for the 50-episode VLN-CE smoke and the
+20-episode NaVILA/Uni-NaVid smoke subsets. We use this check before every
+cross-agent run so that the measured effect is instruction enhancement on the
+original task, not recovery from an artificial style perturbation.
+
+\subsection{Full Cross-Agent Results}
+\label{sec:cais_results}
+Table~\ref{tab:cais_full} reports every completed, coverage-valid
+VLN-CE/R2R-CE \texttt{val\_unseen} result. NaVILA strongly prefers explicit
+route-order interfaces: the route-order plus terminal-intent interface improves
+SR from 0.3736 to 0.4383. CAIS retains most of that gain at 0.4296 SR. In
+contrast, the official recurrent VLN-CE baseline is harmed by the same
+route-order interface, dropping from 0.3013 to 0.2844, while CAIS stays at
+0.3007. Uni-NaVid is best served by a lighter selector policy and improves from
+0.5052 to 0.5117.
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{llcccccc}
+\toprule
+Agent & Interface & SR & SPL & nDTW & D2G$\downarrow$ & OSR & Fixed/Broke \\
+\midrule
+\multirow{6}{*}{NaVILA}
+& Original & 0.3736 & 0.3367 & 0.5496 & 6.2424 & 0.4356 & -- \\
+& Terminal intent & 0.3703 & 0.3328 & 0.5523 & 6.2187 & 0.4394 & 28/34 \\
+& Clause sequencing & 0.4008 & 0.3604 & 0.5630 & \textbf{6.0321} & 0.4655 & 145/95 \\
+& Route order & 0.4339 & \textbf{0.3947} & 0.5729 & 6.1290 & 0.4970 & 253/142 \\
+& Route order + terminal intent & \textbf{0.4383} & 0.3944 & \textbf{0.5744} & 6.1121 & \textbf{0.5079} & 264/145 \\
+& CAIS target routing & 0.4296 & 0.3902 & 0.5730 & 6.1293 & 0.4959 & 248/145 \\
+\midrule
+\multirow{6}{*}{Official VLN-CE}
+& Original & 0.3013 & 0.2813 & 0.5104 & 7.3656 & 0.3709 & -- \\
+& Terminal intent & \textbf{0.3083} & \textbf{0.2873} & \textbf{0.5105} & \textbf{7.3578} & \textbf{0.3801} & 32/19 \\
+& Clause sequencing & 0.3013 & 0.2789 & 0.5064 & 7.4004 & 0.3806 & 107/107 \\
+& Route order & 0.2751 & 0.2495 & 0.4751 & 7.7319 & 0.3736 & 181/229 \\
+& Route order + terminal intent & 0.2844 & 0.2567 & 0.4786 & 7.7691 & 0.3785 & 183/214 \\
+& CAIS target routing & 0.3007 & 0.2806 & 0.5092 & 7.3965 & 0.3714 & 10/11 \\
+\midrule
+\multirow{3}{*}{Uni-NaVid}
+& Original & 0.5052 & 0.4567 & 0.6117 & 5.4994 & 0.5623 & -- \\
+& Terminal intent & 0.5041 & 0.4541 & 0.6060 & 5.5900 & 0.5704 & 95/97 \\
+& CAIS target routing & \textbf{0.5117} & \textbf{0.4624} & \textbf{0.6145} & \textbf{5.4404} & \textbf{0.5769} & 111/99 \\
+\bottomrule
+\end{tabular}
+\caption{Full VLN-CE/R2R-CE \texttt{val\_unseen} results. All rows use 1839
+coverage-valid paired episodes. Fixed/Broke counts are measured against the
+original interface for the same agent. Uni-NaVid reports only fixed-chunk arms
+with valid total and unique episode counts.}
+\label{tab:cais_full}
+\end{table*}
+
+\paragraph{Selector distributions.}
+The serialized selector maps reveal qualitatively different interface policies.
+For NaVILA, CAIS chooses a route-order interface for 1603 episodes, the combined
+route-order/terminal-intent interface for 162, the original interface for 35,
+and clause sequencing for 39. For Uni-NaVid, CAIS chooses clause sequencing for
+1412 episodes, terminal intent for 118, and the original interface for 309. For
+the official VLN-CE baseline, CAIS is deliberately conservative: it keeps the
+original interface for 1721 episodes and uses only terminal intent for 118.
+
+\subsection{NaVILA}
+\label{sec:navila}
+The NaVILA result is the strongest positive evidence. The best fixed interface
+raises SR by $+0.0647$ and improves SPL by $+0.0576$, nDTW by $+0.0248$, and
+OSR by $+0.0723$. The paired fixed/broke count is 264/145, giving McNemar
+$p=5.388{\times}10^{-9}$. CAIS reaches $0.4296$ SR, a $+0.0560$ gain over the
+original interface, with fixed/broke 248/145.
+
+\paragraph{Changed-only analysis.}
+The route-order plus terminal-intent interface changes 1682 of 1839
+instructions. On these changed instructions, SR improves from 0.3769 to 0.4477
+($+0.0707$); the 157 fallback instructions are unchanged and have zero delta.
+This supports the interpretation that the gain comes from the instruction
+interface, not evaluation-size artifacts.
+
+\paragraph{Chunk consistency.}
+The best fixed-interface SR gain is positive on every one of the four evaluation
+chunks: $+0.0674$, $+0.0870$, $+0.0522$, and $+0.0523$.
+
+\subsection{Official VLN-CE Baseline}
+\label{sec:vlnce}
+The official VLN-CE baseline prefers a conservative language interface. The
+terminal-intent interface is the best fixed arm at 0.3083 SR, whereas the
+route-order plus terminal-intent interface decreases SR to 0.2844. CAIS avoids
+that negative transfer almost completely: it obtains 0.3007 SR, only one
+successful episode below the original interface, with fixed/broke 10/11. This
+is not a positive selector win over the original interface, but it is strong
+evidence against a universal route-order rewrite.
+
+\subsection{Uni-NaVid}
+\label{sec:uninavid}
+Uni-NaVid also does not share NaVILA's preference for aggressive route-order
+language. In the fixed-chunk valid runs, terminal intent is nearly neutral
+relative to the original interface (0.5041 versus 0.5052 SR). CAIS improves to
+0.5117 SR and also improves SPL, nDTW, D2G, and OSR. The paired fixed/broke
+count is 111/99. The effect is modest, but it is directionally consistent with
+agent-conditioned selection rather than universal rewriting.
+
+\subsection{Classic R2R/GR-DUET Boundary}
+\label{sec:r2r}
+Classic R2R/GR-DUET gives an important boundary condition. On full R2R
+\texttt{val\_unseen}, the older classic candidate profile hurts SR for most
+candidate arms: \texttt{step\_raw} $-1.92$, \texttt{step\_action\_norm} $-2.30$,
+\texttt{sequenced} $-1.83$, and entropy selection $-0.85$. The nearest-neutral
+arm is \texttt{compact\_action\_norm} at $-0.51$ SR. The oracle best-of-candidate
+upper bound is $+9.03$, showing headroom exists but selection/interface design
+is hard. We use this as boundary evidence: instruction-interface adaptation
+should be agent-aware rather than a universal text rewrite.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Arm & SR & $\Delta$SR & McNemar $p$ \\
+\midrule
+original & 65.77 & 0.00 & -- \\
+\texttt{step\_raw} & 63.86 & -1.92 & 0.010 \\
+\texttt{step\_action\_norm} & 63.47 & -2.30 & 0.002 \\
+\texttt{sequenced} & 63.94 & -1.83 & 0.003 \\
+\texttt{compact\_action\_norm} & 65.26 & -0.51 & 0.415 \\
+entropy selector & 64.92 & -0.85 & 0.210 \\
+oracle upper bound & 74.80 & +9.03 & -- \\
+\bottomrule
+\end{tabular}
+\caption{Classic R2R/GR-DUET full \texttt{val\_unseen}. Heavy classic rewrites
+hurt SR, motivating the agent-aware framing.}
+\label{tab:r2r_boundary}
+\end{table}
+
+\subsection{IR2R Supporting Evidence}
+On IR2R, the older deterministic candidate pool already shows that original
+instructions are not always optimal: a sequenced candidate improves SR from
+79.74 to 80.89 ($+1.15$, McNemar $p=0.040$), and an entropy selector improves
+SPL/nDTW while giving $+1.11$ SR at borderline significance. We treat IR2R as
+supporting evidence rather than the main result because the full CAIS evaluation
+is cleaner and uses paired VLN-CE/R2R-CE episode ids across multiple frozen
+agents.
